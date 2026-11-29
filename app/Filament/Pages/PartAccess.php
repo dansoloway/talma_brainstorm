@@ -4,7 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\Part;
 use App\Models\PartAccess as PartAccessModel;
-use App\Models\Participant;
+use App\Support\PartAccessPeople;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -41,8 +41,8 @@ class PartAccess extends Page
         foreach (Part::cases() as $part) {
             $state[$part->value] = PartAccessModel::query()
                 ->where('part', $part->value)
-                ->pluck('participant_id')
-                ->map(fn ($id) => (int) $id)
+                ->pluck('email')
+                ->map(fn ($email) => strtolower((string) $email))
                 ->all();
         }
 
@@ -58,35 +58,29 @@ class PartAccess extends Page
 
     public function form(Schema $schema): Schema
     {
-        $participantOptions = Participant::query()
-            ->orderBy('name')
-            ->get()
-            ->mapWithKeys(fn (Participant $p) => [
-                $p->id => $p->name.($p->email ? " ({$p->email})" : ''),
-            ])
-            ->all();
+        $options = PartAccessPeople::options();
 
         return $schema->components([
             Section::make('Who can see each part')
-                ->description('Leave a part empty so everyone can see it. Pick people to limit that part to only them.')
+                ->description('Leave a part empty so everyone can see it. Pick people from the list to limit that part to only them (matched by Google login email).')
                 ->schema([
                     Select::make('part1')
                         ->label('Part 1')
                         ->multiple()
                         ->searchable()
-                        ->options($participantOptions)
+                        ->options($options)
                         ->helperText('Empty = all participants'),
                     Select::make('part2')
                         ->label('Part 2')
                         ->multiple()
                         ->searchable()
-                        ->options($participantOptions)
+                        ->options($options)
                         ->helperText('Empty = all participants'),
                     Select::make('part3')
                         ->label('Part 3')
                         ->multiple()
                         ->searchable()
-                        ->options($participantOptions)
+                        ->options($options)
                         ->helperText('Empty = all participants'),
                 ]),
         ]);
@@ -95,20 +89,21 @@ class PartAccess extends Page
     public function save(): void
     {
         $state = $this->form->getState();
+        $allowedEmails = array_keys(PartAccessPeople::all());
 
         foreach (Part::cases() as $part) {
-            $ids = collect($state[$part->value] ?? [])
-                ->map(fn ($id) => (int) $id)
-                ->filter()
+            $emails = collect($state[$part->value] ?? [])
+                ->map(fn ($email) => strtolower(trim((string) $email)))
+                ->filter(fn ($email) => in_array($email, $allowedEmails, true))
                 ->unique()
                 ->values();
 
             PartAccessModel::query()->where('part', $part->value)->delete();
 
-            foreach ($ids as $participantId) {
+            foreach ($emails as $email) {
                 PartAccessModel::create([
                     'part' => $part->value,
-                    'participant_id' => $participantId,
+                    'email' => $email,
                 ]);
             }
 

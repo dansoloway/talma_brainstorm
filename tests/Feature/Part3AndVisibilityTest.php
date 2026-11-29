@@ -57,10 +57,16 @@ it('hides a restricted part from others and blocks the route', function () {
     Part2Prompt::factory()->create();
     Stage::factory()->part3()->create();
 
-    $allowed = Participant::factory()->create(['name' => 'Allowed']);
-    $blocked = Participant::factory()->create(['name' => 'Blocked']);
+    $allowed = Participant::factory()->create([
+        'name' => 'Allowed',
+        'email' => 'adi@talmaisrael.com',
+    ]);
+    $blocked = Participant::factory()->create([
+        'name' => 'Blocked',
+        'email' => 'outsider@talmaisrael.com',
+    ]);
 
-    PartAccess::create(['part' => Part::Part3->value, 'participant_id' => $allowed->id]);
+    PartAccess::create(['part' => Part::Part3->value, 'email' => 'adi@talmaisrael.com']);
 
     $this->actingAs($allowed, 'participant')
         ->get(route('participant.home'))

@@ -66,13 +66,8 @@ class Participant extends Authenticatable
         return $this->hasMany(Response::class);
     }
 
-    public function partAccesses(): HasMany
-    {
-        return $this->hasMany(PartAccess::class);
-    }
-
     /**
-     * Empty allowlist for a part → everyone. Any rows → only listed participants.
+     * Empty allowlist for a part → everyone. Any rows → only listed emails.
      */
     public function canAccessPart(Part|string $part): bool
     {
@@ -85,6 +80,6 @@ class Participant extends Authenticatable
             return true;
         }
 
-        return $this->partAccesses()->where('part', $key->value)->exists();
+        return PartAccess::allowsEmail($key, $this->email);
     }
 }
