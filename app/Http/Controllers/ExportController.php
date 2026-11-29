@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ExportController extends Controller
 {
-    public const HEADER = ['participant', 'stage_number', 'stage_title', 'prompt_id', 'prompt', 'language', 'selected', 'response', 'last_saved_at'];
+    public const HEADER = ['participant', 'stage_number', 'stage_title', 'prompt_id', 'prompt_en', 'prompt_he', 'selected', 'response_en', 'response_he', 'last_saved_at'];
 
     public function __invoke(Request $request): StreamedResponse
     {
@@ -38,7 +38,7 @@ class ExportController extends Controller
     public function query(Request $request)
     {
         return Response::query()
-            ->with(['participant:id,name', 'prompt:id,language', 'stage:id,title,sort'])
+            ->with(['participant:id,name', 'prompt:id,body_en,body_he', 'stage:id,title,sort'])
             ->join('stages', 'stages.id', '=', 'responses.stage_id')
             ->join('participants', 'participants.id', '=', 'responses.participant_id')
             ->join('prompts', 'prompts.id', '=', 'responses.prompt_id')
@@ -62,17 +62,29 @@ class ExportController extends Controller
 
         $query->chunk(500, function ($rows) use ($csv, $stageNumbers) {
             foreach ($rows as $r) {
+                $bodies = $r->promptBodiesFromSnapshot();
+                $details = $r->promptDetailsFromSnapshot();
+                $answers = $r->answersMap();
+
+                $promptEn = $bodies['en'];
+                if (filled($details['en'] ?? null)) {
+                    $promptEn .= "\n\n".$details['en'];
+                }
+                $promptHe = $bodies['he'];
+                if (filled($details['he'] ?? null)) {
+                    $promptHe .= "\n\n".$details['he'];
+                }
+
                 $csv->insertOne([
                     $r->participant->name,
                     $stageNumbers[$r->stage_id] ?? '',
                     $r->stage->title,
                     $r->prompt_id,
-                    filled($r->prompt_details_snapshot)
-                        ? $r->prompt_body_snapshot."\n\n".$r->prompt_details_snapshot
-                        : $r->prompt_body_snapshot,
-                    $r->prompt->language->value,
+                    $promptEn,
+                    $promptHe,
                     $r->is_selected ? 'yes' : 'no',
-                    $r->displayBody(),
+                    $answers['en'],
+                    $answers['he'],
                     $r->last_saved_at?->toDateTimeString(),
                 ]);
             }

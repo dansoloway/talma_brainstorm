@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Part;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -21,6 +22,7 @@ class Participant extends Authenticatable
     {
         return [
             'finished_at' => 'datetime',
+            'part3_finished_at' => 'datetime',
             'last_seen_at' => 'datetime',
         ];
     }
@@ -62,5 +64,27 @@ class Participant extends Authenticatable
     public function responses(): HasMany
     {
         return $this->hasMany(Response::class);
+    }
+
+    public function partAccesses(): HasMany
+    {
+        return $this->hasMany(PartAccess::class);
+    }
+
+    /**
+     * Empty allowlist for a part → everyone. Any rows → only listed participants.
+     */
+    public function canAccessPart(Part|string $part): bool
+    {
+        $key = $part instanceof Part ? $part : Part::tryFrom((string) $part);
+        if (! $key) {
+            return false;
+        }
+
+        if (! PartAccess::isRestricted($key)) {
+            return true;
+        }
+
+        return $this->partAccesses()->where('part', $key->value)->exists();
     }
 }

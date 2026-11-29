@@ -14,9 +14,9 @@ beforeEach(function () {
     app(SelectPrompt::class)($this->me, $this->prompt);
 });
 
-function saveAs($test, Participant $p, int $promptId, string $body, bool $clear = false, ?int $clientSeq = null, int $answerIndex = 0)
+function saveAs($test, Participant $p, int $promptId, string $body, bool $clear = false, ?int $clientSeq = null, string $language = 'en')
 {
-    $payload = ['body' => $body, 'clear' => $clear, 'answer_index' => $answerIndex];
+    $payload = ['body' => $body, 'clear' => $clear, 'language' => $language];
     if ($clientSeq !== null) {
         $payload['client_seq'] = $clientSeq;
     }
@@ -77,6 +77,7 @@ it('ignores an overlapping save with an older client_seq', function () {
         ->putJson(route('participant.save', $this->prompt->id), [
             'body' => 'Newest draft',
             'client_seq' => 3,
+            'language' => 'en',
         ])
         ->assertOk()
         ->assertJson(['applied' => true, 'body' => 'Newest draft']);
@@ -85,6 +86,7 @@ it('ignores an overlapping save with an older client_seq', function () {
         ->putJson(route('participant.save', $this->prompt->id), [
             'body' => 'Stale keepalive draft',
             'client_seq' => 2,
+            'language' => 'en',
         ])
         ->assertOk()
         ->assertJson(['applied' => false, 'body' => 'Newest draft']);
@@ -105,9 +107,9 @@ it('keeps text even if it arrives for a prompt that was never selected', functio
 
 it('preserves Hebrew, emoji and line breaks exactly', function () {
     $text = "שלום עולם 👋\n\n  Second line, with \"quotes\"  \r\nסוף";
-    saveAs($this, $this->me, $this->prompt->id, $text)->assertOk();
+    saveAs($this, $this->me, $this->prompt->id, $text, language: 'he')->assertOk();
 
-    expect(Response::sole()->body)->toBe($text);
+    expect(Response::sole()->answersMap()['he'])->toBe($text);
 });
 
 it('the save path runs a small fixed number of queries and sends no mail', function () {
@@ -115,27 +117,29 @@ it('the save path runs a small fixed number of queries and sends no mail', funct
     saveAs($this, $this->me, $this->prompt->id, 'warm up')->assertOk();
 
     DB::enableQueryLog();
-    app(SaveResponse::class)($this->me, $this->prompt->id, 'next words', false, 10);
+    app(SaveResponse::class)($this->me, $this->prompt->id, 'next words', false, 10, 'en');
     $queries = DB::getQueryLog();
 
     expect(count($queries))->toBeLessThanOrEqual(2); // one read + one write
     Mail::assertNothingSent();
 });
 
-it('saves a second answer without overwriting the first', function () {
-    saveAs($this, $this->me, $this->prompt->id, 'First answer', clientSeq: 1)->assertOk();
-    saveAs($this, $this->me, $this->prompt->id, 'Second answer', clientSeq: 1, answerIndex: 1)
+it('saves Hebrew without overwriting English', function () {
+    saveAs($this, $this->me, $this->prompt->id, 'First answer', clientSeq: 1, language: 'en')->assertOk();
+    saveAs($this, $this->me, $this->prompt->id, 'תשובה שנייה', clientSeq: 1, language: 'he')
         ->assertOk()
-        ->assertJsonPath('answers.0', 'First answer')
-        ->assertJsonPath('answers.1', 'Second answer');
+        ->assertJsonPath('answers.en', 'First answer')
+        ->assertJsonPath('answers.he', 'תשובה שנייה');
 
     $row = Response::sole();
-    expect($row->answersList())->toBe(['First answer', 'Second answer'])
-        ->and($row->displayBody())->toContain('First answer')
-        ->and($row->displayBody())->toContain('Second answer');
+    expect($row->answersMap())->toBe(['en' => 'First answer', 'he' => 'תשובה שנייה']);
 });
 
-it('rejects an answer index beyond the max', function () {
-    saveAs($this, $this->me, $this->prompt->id, 'Too many', answerIndex: SaveResponse::MAX_ANSWERS)
+it('rejects an invalid language', function () {
+    $this->actingAs($this->me, 'participant')
+        ->putJson(route('participant.save', $this->prompt->id), [
+            'body' => 'x',
+            'language' => 'fr',
+        ])
         ->assertUnprocessable();
 });

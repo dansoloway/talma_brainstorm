@@ -25,18 +25,17 @@ class ResponsesRelationManager extends RelationManager
             ->defaultSort('last_saved_at', 'desc')
             ->columns([
                 TextColumn::make('participant.name')->label('Participant')->searchable()->sortable(),
-                TextColumn::make('body')
-                    ->label('Response')
-                    ->searchable()
+                TextColumn::make('answer_en')
+                    ->label('Answer (EN)')
+                    ->searchable(['body'])
                     ->wrap()
-                    ->state(fn (Response $record) => $record->displayBody())
-                    ->extraAttributes(fn (Response $record) => [
-                        'dir' => $this->getOwnerRecord()->language->dir(),
-                        'style' => 'white-space: pre-line',
-                    ]),
-                TextColumn::make('words')
-                    ->label('Words')
-                    ->state(fn (Response $record) => count(preg_split('/\s+/u', trim($record->displayBody()), -1, PREG_SPLIT_NO_EMPTY))),
+                    ->state(fn (Response $record) => $record->answersMap()['en'] ?: '—')
+                    ->extraAttributes(['style' => 'white-space: pre-line']),
+                TextColumn::make('answer_he')
+                    ->label('Answer (HE)')
+                    ->wrap()
+                    ->state(fn (Response $record) => $record->answersMap()['he'] ?: '—')
+                    ->extraAttributes(['dir' => 'rtl', 'style' => 'white-space: pre-line']),
                 IconColumn::make('is_selected')->label('Selected')->boolean(),
                 TextColumn::make('last_saved_at')->label('Last saved')->since()->sortable(),
             ])

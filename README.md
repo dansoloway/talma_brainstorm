@@ -2,8 +2,8 @@
 
 About 30 people spend roughly 2 hours writing responses to prompts. Every keystroke is autosaved. Organizers set up stages and prompts, then read and export everything in an admin panel.
 
-- **Participants** sign in at `/login` with a `@talmaisrael.com` Google account, choose 1 to 5 prompts on each stage, and write. Their text saves about 2 seconds after they stop typing, and also when they switch pages or close the tab. A copy is kept in the browser until the server confirms it. First sign-in creates their participant record.
-- **Organizers** use `/admin` (Filament) to manage stages and prompts, watch who is writing, read responses by prompt or by person, and export CSV files. Sign-in is Google-only, limited to the emails in `ADMIN_EMAILS`.
+- **Participants** sign in at `/login` with a `@talmaisrael.com` Google account, then choose **Part 1** (individual stages) or **Part 2** (group writing) from the home hub. Part 1: choose 1 to 5 prompts per stage and write. Part 2: pick a staff leader and members, then answer three shared prompts as a group. Every prompt has English and Hebrew text; a page-level language toggle chooses which prompt language to see (remembered across pages). Each prompt has two answer boxes (English + Hebrew). Text autosaves about 2 seconds after typing stops. First sign-in creates their participant record.
+- **Organizers** use `/admin` (Filament) to manage stages, Part 1 prompts, the Part 2 staff list and prompts, watch who is writing, read responses, and export CSV files. Sign-in is Google-only, limited to the emails in `ADMIN_EMAILS`.
 
 ## Run it locally
 
@@ -23,7 +23,7 @@ touch database/database.sqlite && php artisan migrate --seed
 php artisan serve
 ```
 
-The seeder creates 3 demo stages, 30 prompts in English and Hebrew, 3 participants, and organizer accounts for the emails in `ADMIN_EMAILS`. Participants sign in with Google (`@talmaisrael.com`).
+The seeder creates 3 demo stages, 30 Part 1 prompts, 3 Part 2 prompt placeholders, a sample staff list, 3 participants, and organizer accounts for the emails in `ADMIN_EMAILS`. Participants sign in with Google (`@talmaisrael.com`). Replace Part 2 staff names from the Monday board in **Admin → Staff list**, and edit the three Part 2 prompts under **Admin → Part 2 prompts**.
 
 Run the tests:
 

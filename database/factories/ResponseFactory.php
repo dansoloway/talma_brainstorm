@@ -16,8 +16,8 @@ class ResponseFactory extends Factory
 
         return [
             'body' => $body,
-            'answers' => [$body],
-            'answer_save_seqs' => [0],
+            'answers' => ['en' => $body, 'he' => ''],
+            'answer_save_seqs' => ['en' => 0, 'he' => 0],
             'is_selected' => true,
             'last_saved_at' => now(),
         ];
@@ -30,10 +30,10 @@ class ResponseFactory extends Factory
             $prompt = $response->prompt_id ? Prompt::find($response->prompt_id) : Prompt::factory()->create();
             $response->prompt_id = $prompt->id;
             $response->stage_id = $prompt->stage_id;
-            $response->prompt_body_snapshot ??= $prompt->body;
-            $response->prompt_details_snapshot ??= $prompt->details;
+            $response->prompt_body_snapshot ??= json_encode($prompt->bodiesSnapshot(), JSON_UNESCAPED_UNICODE);
+            $response->prompt_details_snapshot ??= json_encode($prompt->detailsSnapshot(), JSON_UNESCAPED_UNICODE);
             if ($response->answers === null) {
-                $response->setAnswersList([(string) $response->body]);
+                $response->setAnswersMap(['en' => (string) $response->body, 'he' => '']);
             }
         });
     }
@@ -41,9 +41,11 @@ class ResponseFactory extends Factory
     /** Text that most often breaks CSV: Hebrew, quotes, commas, newlines. */
     public function trickyText(): static
     {
+        $text = "שורה ראשונה, עם פסיק\nLine two with \"quotes\"\r\nשורה שלישית; end";
+
         return $this->state(fn () => [
-            'body' => "שורה ראשונה, עם פסיק\nLine two with \"quotes\"\r\nשורה שלישית; end",
-            'answers' => ["שורה ראשונה, עם פסיק\nLine two with \"quotes\"\r\nשורה שלישית; end"],
+            'body' => $text,
+            'answers' => ['en' => $text, 'he' => ''],
         ]);
     }
 }

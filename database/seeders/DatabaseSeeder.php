@@ -3,7 +3,9 @@
 namespace Database\Seeders;
 
 use App\Enums\Language;
+use App\Models\Part2Prompt;
 use App\Models\Participant;
+use App\Models\StaffMember;
 use App\Models\Stage;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -26,33 +28,48 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        $english = [
-            ['q' => 'Describe a moment when you felt you truly belonged somewhere.', 'd' => 'Who was there? What made it feel that way?'],
-            ['q' => 'What is one thing you would change about how your school teaches languages?', 'd' => 'Think about class time, materials, or how students practice.'],
-            ['q' => 'Write about a person who changed the way you think.', 'd' => 'What did they say or do? How are you different now?'],
-            ['q' => 'What does a good teacher do that others do not?', 'd' => 'Give a concrete example from your experience.'],
-            ['q' => 'Describe a place that feels like home to you.', 'd' => 'Use sensory details: sights, sounds, smells.'],
-        ];
-        $hebrew = [
-            ['q' => 'ספרו על רגע שבו הרגשתם שייכות אמיתית.', 'd' => 'מי היה שם? מה גרם לתחושה הזאת?'],
-            ['q' => 'מה הייתם משנים בדרך שבה מלמדים אנגלית?', 'd' => 'חשבו על שיעורים, חומרים או תרגול.'],
-            ['q' => 'כתבו על אדם ששינה את הדרך שבה אתם חושבים.', 'd' => 'מה הוא או היא אמרו או עשו? איך אתם אחרים היום?'],
-            ['q' => 'מה עושה מורה טוב שאחרים לא עושים?', 'd' => 'תנו דוגמה קונקרטית מהניסיון שלכם.'],
-            ['q' => 'תארו מקום שמרגיש לכם כמו בית.', 'd' => 'השתמשו בפרטים חושיים: מראות, קולות, ריחות.'],
+        $pairs = [
+            [
+                'en' => 'Describe a moment when you felt you truly belonged somewhere.',
+                'en_d' => 'Who was there? What made it feel that way?',
+                'he' => 'ספרו על רגע שבו הרגשתם שייכות אמיתית.',
+                'he_d' => 'מי היה שם? מה גרם לתחושה הזאת?',
+            ],
+            [
+                'en' => 'What is one thing you would change about how your school teaches languages?',
+                'en_d' => 'Think about class time, materials, or how students practice.',
+                'he' => 'מה הייתם משנים בדרך שבה מלמדים אנגלית?',
+                'he_d' => 'חשבו על שיעורים, חומרים או תרגול.',
+            ],
+            [
+                'en' => 'Write about a person who changed the way you think.',
+                'en_d' => 'What did they say or do? How are you different now?',
+                'he' => 'כתבו על אדם ששינה את הדרך שבה אתם חושבים.',
+                'he_d' => 'מה הוא או היא אמרו או עשו? איך אתם אחרים היום?',
+            ],
+            [
+                'en' => 'What does a good teacher do that others do not?',
+                'en_d' => 'Give a concrete example from your experience.',
+                'he' => 'מה עושה מורה טוב שאחרים לא עושים?',
+                'he_d' => 'תנו דוגמה קונקרטית מהניסיון שלכם.',
+            ],
+            [
+                'en' => 'Describe a place that feels like home to you.',
+                'en_d' => 'Use sensory details: sights, sounds, smells.',
+                'he' => 'תארו מקום שמרגיש לכם כמו בית.',
+                'he_d' => 'השתמשו בפרטים חושיים: מראות, קולות, ריחות.',
+            ],
         ];
 
-        foreach (['Warm-up', 'Memories', 'Looking ahead'] as $i => $title) {
+        foreach (['Warm-up', 'Memories', 'Looking ahead'] as $title) {
             $stage = Stage::create(['title' => $title]);
-            foreach (range(0, 4) as $n) {
+            foreach ($pairs as $pair) {
                 $stage->prompts()->create([
-                    'body' => "({$title}) ".$english[$n]['q'],
-                    'details' => $english[$n]['d'],
+                    'body_en' => "({$title}) ".$pair['en'],
+                    'details_en' => $pair['en_d'],
+                    'body_he' => "({$title}) ".$pair['he'],
+                    'details_he' => $pair['he_d'],
                     'language' => Language::English,
-                ]);
-                $stage->prompts()->create([
-                    'body' => "({$title}) ".$hebrew[$n]['q'],
-                    'details' => $hebrew[$n]['d'],
-                    'language' => Language::Hebrew,
                 ]);
             }
         }
@@ -63,6 +80,48 @@ class DatabaseSeeder extends Seeder
             'Sam Cohen' => 'sam.cohen@talmaisrael.com',
         ] as $name => $email) {
             Participant::create(['name' => $name, 'email' => $email]);
+        }
+
+        foreach ([
+            'Alex Rivera',
+            'Dana Mizrahi',
+            'Eli Ben-Ami',
+            'Jordan Blake',
+            'Maya Shapiro',
+            'Noam Adler',
+            'Rina Katz',
+            'Tom Halevi',
+        ] as $name) {
+            StaffMember::create(['name' => $name]);
+        }
+
+        foreach ([
+            [
+                'en' => '[Part 2 · Page 1 placeholder] What challenge is your group taking on together?',
+                'en_d' => 'Replace this prompt in Admin → Part 2 prompts. Describe the problem in plain language.',
+                'he' => '[חלק 2 · עמוד 1] איזה אתגר הקבוצה שלכם לוקחת על עצמה?',
+                'he_d' => 'החליפו את הטקסט בממשק הניהול. תארו את הבעיה בשפה פשוטה.',
+            ],
+            [
+                'en' => '[Part 2 · Page 2 placeholder] What would success look like for the people you serve?',
+                'en_d' => 'Replace this prompt in Admin → Part 2 prompts. Be concrete about outcomes.',
+                'he' => '[חלק 2 · עמוד 2] איך נראה הצלחה עבור האנשים שאתם משרתים?',
+                'he_d' => 'החליפו את הטקסט בממשק הניהול. היו קונקרטיים לגבי התוצאות.',
+            ],
+            [
+                'en' => '[Part 2 · Page 3 placeholder] What will you try first in the next 30 days?',
+                'en_d' => 'Replace this prompt in Admin → Part 2 prompts. Name owners and first steps.',
+                'he' => '[חלק 2 · עמוד 3] מה תנסו קודם ב־30 הימים הקרובים?',
+                'he_d' => 'החליפו את הטקסט בממשק הניהול. ציינו אחראים וצעד ראשון.',
+            ],
+        ] as $prompt) {
+            Part2Prompt::create([
+                'body_en' => $prompt['en'],
+                'details_en' => $prompt['en_d'],
+                'body_he' => $prompt['he'],
+                'details_he' => $prompt['he_d'],
+                'language' => Language::English,
+            ]);
         }
     }
 }

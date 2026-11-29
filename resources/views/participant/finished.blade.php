@@ -1,3 +1,8 @@
+@php
+    use App\Enums\Part;
+    $part = $part ?? Part::Part1;
+    $stageRoute = $part === Part::Part3 ? 'participant.part3.stage' : 'participant.stage';
+@endphp
 <x-layout :title="__('Thank you')">
 <main class="page page-center">
     <div class="brand-hero">
@@ -9,7 +14,7 @@
     <h1>{{ __('Thank you, :name!', ['name' => $participant->name]) }}</h1>
     <p class="intro">{{ __('Your responses are saved. You can still go back and change anything until the session ends.') }}</p>
     @if ($lastStage)
-        <a class="btn btn-secondary" href="{{ route('participant.stage', $lastStage) }}">{{ __('Back to my responses') }}</a>
+        <a class="btn btn-secondary" href="{{ route($stageRoute, $lastStage) }}">{{ __('Back to my responses') }}</a>
     @endif
 </main>
 </x-layout>

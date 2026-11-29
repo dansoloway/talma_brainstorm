@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\Language;
 use App\Models\Participant;
 use App\Models\Prompt;
 use App\Models\Response;
@@ -12,15 +13,13 @@ use Illuminate\Validation\ValidationException;
  * The hot path: called every ~2 seconds per person while they type.
  * Keep it to one read and at most one write. No events, mail or extra lookups.
  *
- * @phpstan-type SaveResult array{saved_at: ?Carbon, applied: bool, body: string, answers: list<string>}
+ * @phpstan-type SaveResult array{saved_at: ?Carbon, applied: bool, body: string, answers: array{en: string, he: string}}
  */
 class SaveResponse
 {
-    public const MAX_ANSWERS = 5;
-
     /**
      * @param  bool  $clear  true only when the person really emptied the box themselves
-     * @param  int|null  $clientSeq  monotonic per-answer sequence from the browser; older seqs are ignored
+     * @param  int|null  $clientSeq  monotonic per-language sequence from the browser; older seqs are ignored
      * @return SaveResult
      */
     public function __invoke(
@@ -29,78 +28,69 @@ class SaveResponse
         string $body,
         bool $clear = false,
         ?int $clientSeq = null,
-        int $answerIndex = 0,
+        string $language = 'en',
     ): array {
-        if ($answerIndex < 0 || $answerIndex >= self::MAX_ANSWERS) {
+        $lang = Language::tryFrom($language);
+        if (! $lang) {
             throw ValidationException::withMessages([
-                'answer_index' => __('You can add up to :max answers for one prompt.', ['max' => self::MAX_ANSWERS]),
+                'language' => __('Choose English or Hebrew.'),
             ]);
         }
+        $key = $lang->value;
 
         $response = Response::where('participant_id', $participant->id)
             ->where('prompt_id', $promptId)
             ->first();
 
         if ($response) {
-            $answers = $response->answersList();
-            $seqs = $response->answerSaveSeqsList();
+            $answers = $response->answersMap();
+            $seqs = $response->answerSaveSeqsMap();
+            $current = $answers[$key];
 
-            while (count($answers) <= $answerIndex) {
-                $answers[] = '';
-            }
-            while (count($seqs) <= $answerIndex) {
-                $seqs[] = 0;
-            }
-
-            $current = $answers[$answerIndex];
-
-            // Stale overlapping request for this answer box.
-            if ($clientSeq !== null && $clientSeq <= $seqs[$answerIndex]) {
+            if ($clientSeq !== null && $clientSeq <= $seqs[$key]) {
                 return $this->result($response->last_saved_at, false, $current, $answers);
             }
 
             if ($current === $body) {
-                if ($clientSeq !== null && $clientSeq > $seqs[$answerIndex]) {
-                    $seqs[$answerIndex] = $clientSeq;
+                if ($clientSeq !== null && $clientSeq > $seqs[$key]) {
+                    $seqs[$key] = $clientSeq;
                     Response::whereKey($response->id)->update([
                         'answer_save_seqs' => $seqs,
-                        'save_seq' => max($seqs),
+                        'save_seq' => max($seqs['en'], $seqs['he']),
                     ]);
                 }
 
                 return $this->result($response->last_saved_at, false, $current, $answers);
             }
 
-            // Guard against a broken page load wiping real text with an empty box.
             if ($body === '' && ! $clear) {
                 return $this->result($response->last_saved_at, false, $current, $answers);
             }
 
-            $answers[$answerIndex] = $body;
+            $answers[$key] = $body;
             if ($clientSeq !== null) {
-                $seqs[$answerIndex] = $clientSeq;
+                $seqs[$key] = $clientSeq;
             }
 
-            $response->setAnswersList($answers);
+            $response->setAnswersMap($answers);
             $response->answer_save_seqs = $seqs;
-            $response->save_seq = max($seqs);
+            $response->save_seq = max($seqs['en'], $seqs['he']);
             $response->last_saved_at = now();
             $response->save();
 
-            return $this->result($response->last_saved_at, true, $body, $response->answersList());
+            return $this->result($response->last_saved_at, true, $body, $response->answersMap());
         }
 
-        // No row yet (should be rare: the box only appears after selecting).
-        if ($body === '' && $answerIndex === 0) {
-            return $this->result(null, false, '', ['']);
+        if ($body === '') {
+            return $this->result(null, false, '', ['en' => '', 'he' => '']);
         }
 
         $prompt = Prompt::findOrFail($promptId);
-        $answers = array_fill(0, $answerIndex + 1, '');
-        $answers[$answerIndex] = $body;
-        $seqs = array_fill(0, $answerIndex + 1, 0);
+        $answers = ['en' => '', 'he' => ''];
+        $answers[$key] = $body;
+        $seqs = ['en' => 0, 'he' => 0];
         if ($clientSeq !== null) {
-            $seqs[$answerIndex] = $clientSeq;
+            $seqs[$key] = $clientSeq;
         }
 
         $now = now();
@@ -108,23 +98,23 @@ class SaveResponse
         $response->participant_id = $participant->id;
         $response->prompt_id = $prompt->id;
         $response->stage_id = $prompt->stage_id;
-        $response->prompt_body_snapshot = $prompt->body;
-        $response->prompt_details_snapshot = $prompt->details;
-        $response->setAnswersList($answers);
+        $response->prompt_body_snapshot = json_encode($prompt->bodiesSnapshot(), JSON_UNESCAPED_UNICODE);
+        $response->prompt_details_snapshot = json_encode($prompt->detailsSnapshot(), JSON_UNESCAPED_UNICODE);
+        $response->setAnswersMap($answers);
         $response->answer_save_seqs = $seqs;
-        $response->save_seq = max($seqs);
+        $response->save_seq = max($seqs['en'], $seqs['he']);
 
         try {
             $response->save();
         } catch (\Illuminate\Database\UniqueConstraintViolationException) {
-            return $this->__invoke($participant, $promptId, $body, $clear, $clientSeq, $answerIndex);
+            return $this->__invoke($participant, $promptId, $body, $clear, $clientSeq, $language);
         }
 
-        return $this->result($now, true, $body, $response->answersList());
+        return $this->result($now, true, $body, $response->answersMap());
     }
 
     /**
-     * @param  list<string>  $answers
+     * @param  array{en: string, he: string}  $answers
      * @return SaveResult
      */
     private function result(?Carbon $savedAt, bool $applied, string $body, array $answers): array
@@ -133,7 +123,7 @@ class SaveResponse
             'saved_at' => $savedAt,
             'applied' => $applied,
             'body' => $body,
-            'answers' => array_values($answers),
+            'answers' => $answers,
         ];
     }
 }

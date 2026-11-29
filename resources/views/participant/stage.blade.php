@@ -1,13 +1,19 @@
-<x-layout :title="__('Stage :n', ['n' => $number]).' · '.$stage->title">
 @php
-    $stageUrl = function ($s) use ($preview, $viewingAs, $participant) {
+    use App\Enums\Part;
+    $part = $part ?? Part::Part1;
+    $overviewRoute = $overviewRoute ?? 'participant.part1';
+    $stageRouteName = $stageRoute ?? 'participant.stage';
+    $doneRouteName = $doneRoute ?? 'participant.done';
+    $stageUrl = function ($s) use ($preview, $viewingAs, $participant, $stageRouteName) {
         if ($viewingAs) {
             return route('admin.view-as.stage', [$participant, $s]);
         }
 
-        return $preview ? route('admin.preview', $s) : route('participant.stage', $s);
+        return $preview ? route('admin.preview', $s) : route($stageRouteName, $s);
     };
 @endphp
+
+<x-layout :title="__('Stage :n', ['n' => $number]).' · '.$stage->title">
 
 @if ($viewingAs)
     <div class="preview-banner">
@@ -48,11 +54,13 @@
 </header>
 
 <main class="page">
-    <p class="eyebrow">{{ __('Stage :n of :total', ['n' => $number, 'total' => $stages->count()]) }}</p>
+    <p class="eyebrow">{{ __($part->label()) }} · {{ __('Stage :n of :total', ['n' => $number, 'total' => $stages->count()]) }}</p>
     <h1>{{ $stage->title }}</h1>
     <p class="intro">
         {{ __('Choose between 1 and :max prompts and write a response to each. Your writing saves automatically as you type.', ['max' => $maxPerStage]) }}
     </p>
+
+    <x-lang-toggle :writing-lang="$writingLang" />
 
     <p class="counter" id="counter" aria-live="polite"></p>
     <div class="toast" id="toast" role="alert" hidden></div>
@@ -61,38 +69,53 @@
         @forelse ($prompts as $prompt)
             @php($r = $responses->get($prompt->id))
             @php($selected = (bool) $r?->is_selected)
-            @php($answers = $r ? $r->answersList() : [''])
-            <li class="prompt {{ $selected ? 'is-selected' : '' }}" dir="{{ $prompt->language->dir() }}"
+            @php($answers = $r ? $r->answersMap() : ['en' => '', 'he' => ''])
+            @php($attachments = $r?->attachments ?? collect())
+            @php($enAttachments = $attachments->filter(fn ($a) => ($a->answer_language->value ?? $a->answer_language) === 'en')->values())
+            @php($heAttachments = $attachments->filter(fn ($a) => ($a->answer_language->value ?? $a->answer_language) === 'he')->values())
+            <li class="prompt {{ $selected ? 'is-selected' : '' }}"
                 data-prompt-id="{{ $prompt->id }}"
                 data-selected="{{ $selected ? 1 : 0 }}"
                 data-saved-at="{{ $r?->last_saved_at?->getTimestampMs() ?? 0 }}">
                 <label class="pick">
                     <input type="checkbox" class="pick-box" @checked($selected) @disabled($preview)>
-                    <x-prompt-text :prompt="$prompt" />
+                    <x-prompt-text :prompt="$prompt" :writing-lang="$writingLang" />
                 </label>
                 <div class="writer" @if (! $selected) hidden @endif>
                     <div class="answers">
-                        @foreach ($answers as $index => $answer)
-                            <div class="answer-block" data-answer-index="{{ $index }}">
-                                @if (count($answers) > 1)
-                                    <p class="answer-label">{{ __('Answer :n', ['n' => $index + 1]) }}</p>
-                                @endif
-                                <textarea class="answer"
-                                          rows="5"
-                                          dir="{{ $prompt->language->dir() }}"
-                                          lang="{{ $prompt->language->value }}"
-                                          aria-label="{{ __('Your response') }}"
-                                          placeholder="{{ $prompt->language->value === 'he' ? 'כתבו כאן…' : 'Write here…' }}"
-                                          @readonly($preview)>{{ $answer }}</textarea>
-                                <span class="status" aria-live="polite"></span>
-                            </div>
-                        @endforeach
+                        <div class="answer-block" data-answer-lang="en">
+                            <p class="answer-label">{{ __('English answer') }}</p>
+                            <textarea class="answer"
+                                      rows="5"
+                                      dir="ltr"
+                                      lang="en"
+                                      aria-label="{{ __('English answer') }}"
+                                      placeholder="Write here…"
+                                      @readonly($preview)>{{ $answers['en'] }}</textarea>
+                            <span class="status" aria-live="polite"></span>
+                            <x-answer-attachments
+                                :attachments="$enAttachments"
+                                language="en"
+                                :preview="$preview"
+                            />
+                        </div>
+                        <div class="answer-block" data-answer-lang="he">
+                            <p class="answer-label">{{ __('Hebrew answer') }}</p>
+                            <textarea class="answer"
+                                      rows="5"
+                                      dir="rtl"
+                                      lang="he"
+                                      aria-label="{{ __('Hebrew answer') }}"
+                                      placeholder="כתבו כאן…"
+                                      @readonly($preview)>{{ $answers['he'] }}</textarea>
+                            <span class="status" aria-live="polite"></span>
+                            <x-answer-attachments
+                                :attachments="$heAttachments"
+                                language="he"
+                                :preview="$preview"
+                            />
+                        </div>
                     </div>
-                    @if (! $preview)
-                        <button type="button" class="btn btn-secondary add-answer" @disabled(count($answers) >= $maxAnswers)>
-                            {{ __('Add Another Answer') }}
-                        </button>
-                    @endif
                 </div>
                 <p class="kept-note" @if ($selected || ! ($r?->hasText() ?? false)) hidden @endif>
                     {{ __('Your text is kept. Choose this prompt again to bring it back.') }}
@@ -107,7 +130,7 @@
         @if ($previous)
             <a class="btn btn-secondary" data-nav href="{{ $stageUrl($previous) }}">{{ __('Back') }}</a>
         @elseif (! $preview)
-            <a class="btn btn-secondary" data-nav href="{{ route('participant.home') }}">{{ __('Overview') }}</a>
+            <a class="btn btn-secondary" data-nav href="{{ route($overviewRoute) }}">{{ __('Overview') }}</a>
         @else
             <span></span>
         @endif
@@ -115,7 +138,7 @@
         @if ($next)
             <a class="btn btn-primary" data-nav href="{{ $stageUrl($next) }}">{{ __('Next') }}</a>
         @elseif (! $preview)
-            <form method="post" action="{{ route('participant.done') }}" data-done>
+            <form method="post" action="{{ route($doneRouteName) }}" data-done>
                 @csrf
                 <button class="btn btn-primary" type="submit">{{ __('Done') }}</button>
             </form>
@@ -127,12 +150,16 @@
     'preview' => $preview,
     'participantId' => $participant?->id,
     'max' => $maxPerStage,
-    'maxAnswers' => $maxAnswers,
+    'writingLang' => $writingLang->value,
     'urls' => [
         'select' => url('/api/prompts/__ID__/select'),
         'deselect' => url('/api/prompts/__ID__/deselect'),
         'save' => url('/api/prompts/__ID__/response'),
+        'upload' => url('/api/prompts/__ID__/attachments'),
+        'link' => url('/api/prompts/__ID__/attachment-links'),
+        'destroyAttachment' => url('/api/attachments/__ID__'),
         'ping' => url('/api/ping'),
+        'writingLanguage' => url('/api/writing-language'),
     ],
     'text' => [
         'saving' => __('Saving…'),
@@ -145,11 +172,17 @@
         'atMax' => __('You can choose up to :max prompts. Drop one before picking another.', ['max' => $maxPerStage]),
         'network' => __('Could not reach the server. Please try again.'),
         'leaveUnsaved' => __('Some text has not reached the server yet. It is kept on this device and will be saved when you come back to this stage. Leave anyway?'),
-        'addAnswer' => __('Add Another Answer'),
-        'answerLabel' => __('Answer :n'),
-        'answersAtMax' => __('You can add up to :max answers for one prompt.', ['max' => $maxAnswers]),
+        'upload' => __('Upload files'),
+        'addLink' => __('Add link'),
+        'linkUrl' => __('Link URL'),
+        'linkTitle' => __('Link title (optional)'),
+        'remove' => __('Remove'),
+        'uploading' => __('Uploading…'),
+        'uploadFailed' => __('Upload failed. Please try again.'),
+        'linkFailed' => __('Could not save the link.'),
     ],
 ])
 <script type="application/json" id="stage-config">{!! json_encode($stageConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+<script src="{{ asset('js/lang-toggle.js') }}?v={{ filemtime(public_path('js/lang-toggle.js')) }}"></script>
 <script src="{{ asset('js/stage.js') }}?v={{ filemtime(public_path('js/stage.js')) }}"></script>
 </x-layout>

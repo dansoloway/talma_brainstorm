@@ -91,9 +91,9 @@ it('keeps the text when a prompt is dropped and restores it when re-picked', fun
 it('stores a snapshot of the prompt text on the response', function () {
     $prompt = $this->prompts[0];
     app(SelectPrompt::class)($this->me, $prompt);
-    $original = $prompt->body;
+    $original = json_encode($prompt->bodiesSnapshot(), JSON_UNESCAPED_UNICODE);
 
-    $prompt->update(['body' => 'Edited later']);
+    $prompt->update(['body_en' => 'Edited later', 'body' => 'Edited later']);
 
     expect(Response::sole()->prompt_body_snapshot)->toBe($original);
 });

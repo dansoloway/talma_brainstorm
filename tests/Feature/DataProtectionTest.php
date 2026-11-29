@@ -48,7 +48,7 @@ it('exports CSV that survives Hebrew, commas, quotes and line breaks', function 
     $rows = iterator_to_array($reader->getRecords());
 
     expect($rows)->toHaveCount(1)
-        ->and(array_values($rows)[0]['response'])->toBe($tricky->body)
+        ->and(array_values($rows)[0]['response_en'])->toBe($tricky->answersMap()['en'])
         ->and(array_values($rows)[0]['participant'])->toBe($tricky->participant->name);
 });
 

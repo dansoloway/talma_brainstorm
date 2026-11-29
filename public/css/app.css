@@ -383,7 +383,65 @@ h1 {
 .writer .add-answer {
   margin-top: 12px;
 }
-.writer[hidden], .kept-note[hidden], .toast[hidden] { display: none; }
+.attachments {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.attachment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.attachment-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+.attachment-item a {
+  color: var(--brand);
+  word-break: break-word;
+}
+.attachment-remove {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 2px 6px;
+}
+.attachment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.attachment-upload-btn {
+  cursor: pointer;
+  margin: 0;
+}
+.attachment-link-form {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+.attachment-link-form input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+.attachment-status {
+  margin: 0;
+  min-height: 18px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.writer[hidden], .kept-note[hidden], .toast[hidden], .attachment-link-form[hidden] { display: none; }
 .answer {
   width: 100%;
   min-height: 132px;
@@ -457,6 +515,214 @@ h1 {
   border-color: var(--line-strong);
 }
 .btn-secondary:hover { border-color: var(--brand-soft); color: var(--brand); }
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.topbar-link {
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.topbar-link:hover { color: var(--brand); }
+
+.lang-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.lang-toggle-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-inline-end: 4px;
+}
+.lang-btn {
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-btn:hover { border-color: var(--brand-soft); color: var(--brand); }
+.lang-btn.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.answer-label {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand);
+  letter-spacing: 0.02em;
+}
+.answers { display: grid; gap: 14px; }
+.part2-writer { display: grid; gap: 18px; }
+.part2-prompt-text .prompt-text {
+  display: block;
+  font-family: var(--font-write);
+  font-weight: 600;
+  font-size: clamp(24px, 3.6vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.part2-prompt-text .prompt-details {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.hub-links {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+@media (min-width: 720px) {
+  .hub-links { grid-template-columns: 1fr 1fr; }
+}
+.hub-links-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 8px;
+}
+.hub-card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 20px;
+  box-shadow: var(--shadow);
+  transition: border-color .15s ease, transform .15s ease;
+}
+.hub-card:hover {
+  border-color: var(--brand-soft);
+  transform: translateY(-2px);
+}
+.hub-card h2 {
+  margin: 6px 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.hub-card p {
+  margin: 0;
+  color: var(--muted);
+}
+.hub-note {
+  margin-top: 12px !important;
+  color: var(--warn) !important;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.part2-setup { margin-top: 8px; }
+.setup-block {
+  margin: 0 0 22px;
+  padding: 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.setup-block legend {
+  padding: 0 6px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.setup-hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.staff-list {
+  display: grid;
+  gap: 6px;
+  max-height: 320px;
+  overflow: auto;
+  padding-inline-end: 4px;
+}
+.staff-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.staff-row:hover { background: var(--brand-tint); }
+.staff-row:has(input:checked) {
+  background: var(--brand-tint);
+  border-color: var(--line-strong);
+}
+.staff-row input { width: 18px; height: 18px; accent-color: var(--brand); flex-shrink: 0; }
+.field-error {
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.group-meta {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.group-meta a { font-weight: 600; text-decoration: none; }
+.group-meta a:hover { text-decoration: underline; }
+
+.part2-prompt h1 {
+  font-family: var(--font-write);
+  font-weight: 600;
+  font-size: clamp(24px, 3.6vw, 32px);
+}
+.part2-writer { margin: 8px 0 28px; }
+.part2-answer {
+  width: 100%;
+  min-height: 280px;
+  resize: vertical;
+  padding: 16px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--text);
+  font-family: var(--font-write);
+  font-size: 18px;
+  line-height: 1.6;
+  box-shadow: inset 0 1px 2px rgba(18, 22, 43, 0.04);
+}
+.part2-answer:focus {
+  outline: 2px solid rgba(0, 32, 176, 0.28);
+  outline-offset: 1px;
+  border-color: var(--brand-mid);
+}
+.part2-writer .status {
+  margin: 8px 0 0;
+  min-height: 1.2em;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.part2-writer .status[data-state="saving"] { color: var(--brand-mid); }
+.part2-writer .status[data-state="saved"] { color: var(--ok); }
+.part2-writer .status[data-state="retrying"] { color: var(--warn); }
 
 .visually-hidden {
   position: absolute;

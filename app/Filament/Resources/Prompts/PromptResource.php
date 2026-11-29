@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Prompts;
 
-use App\Enums\Language;
 use App\Filament\Resources\Prompts\Pages\ListPrompts;
 use App\Filament\Resources\Prompts\Pages\ViewPrompt;
 use App\Filament\Resources\Prompts\RelationManagers\ResponsesRelationManager;
@@ -40,21 +39,31 @@ class PromptResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
-            TextEntry::make('body')
-                ->label('Main question')
-                ->columnSpanFull()
-                ->extraAttributes(fn (Prompt $record) => ['dir' => $record->language->dir()]),
-            TextEntry::make('details')
-                ->label('Supporting details')
+            TextEntry::make('body_en')
+                ->label('English question')
                 ->placeholder('—')
                 ->columnSpanFull()
-                ->extraAttributes(fn (Prompt $record) => ['dir' => $record->language->dir()]),
+                ->extraAttributes(['dir' => 'ltr']),
+            TextEntry::make('details_en')
+                ->label('English details')
+                ->placeholder('—')
+                ->columnSpanFull()
+                ->extraAttributes(['dir' => 'ltr']),
+            TextEntry::make('body_he')
+                ->label('Hebrew question')
+                ->placeholder('—')
+                ->columnSpanFull()
+                ->extraAttributes(['dir' => 'rtl']),
+            TextEntry::make('details_he')
+                ->label('Hebrew details')
+                ->placeholder('—')
+                ->columnSpanFull()
+                ->extraAttributes(['dir' => 'rtl']),
             TextEntry::make('stage.title')->label('Stage'),
-            TextEntry::make('language')->badge(),
             TextEntry::make('chosen')
                 ->label('Chosen by')
                 ->state(fn (Prompt $record) => $record->responses()->where('is_selected', true)->count().' people'),
-        ])->columns(3);
+        ])->columns(2);
     }
 
     public static function table(Table $table): Table
@@ -68,14 +77,19 @@ class PromptResource extends Resource
             ->defaultSort(fn (Builder $query) => $query->orderBy('stages.sort')->orderBy('prompts.sort'))
             ->columns([
                 TextColumn::make('stage.title')->label('Stage')->wrap(),
-                TextColumn::make('body')
-                    ->label('Main question')
+                TextColumn::make('body_en')
+                    ->label('English')
                     ->searchable()
                     ->wrap()
-                    ->limit(160)
-                    ->description(fn (Prompt $record) => $record->details ? \Illuminate\Support\Str::limit($record->details, 80) : null)
-                    ->extraAttributes(fn (Prompt $record) => ['dir' => $record->language->dir()]),
-                TextColumn::make('language')->badge(),
+                    ->limit(120)
+                    ->placeholder('—'),
+                TextColumn::make('body_he')
+                    ->label('Hebrew')
+                    ->searchable()
+                    ->wrap()
+                    ->limit(120)
+                    ->extraAttributes(['dir' => 'rtl'])
+                    ->placeholder('—'),
                 TextColumn::make('chosen_count')->label('Chosen by')->sortable(),
                 TextColumn::make('is_hidden')
                     ->label('')
@@ -85,8 +99,9 @@ class PromptResource extends Resource
             ->filters([
                 SelectFilter::make('stage_id')
                     ->label('Stage')
-                    ->options(fn () => Stage::ordered()->pluck('title', 'id')),
-                SelectFilter::make('language')->options(Language::class),
+                    ->options(fn () => Stage::ordered()->get()->mapWithKeys(
+                        fn (Stage $s) => [$s->id => ($s->part?->label() ?? 'Part').': '.$s->title]
+                    )),
             ])
             ->recordActions([ViewAction::make()->label('Read responses')])
             ->recordUrl(fn (Prompt $record) => static::getUrl('view', ['record' => $record]));

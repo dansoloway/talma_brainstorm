@@ -2,13 +2,11 @@
 
 namespace App\Filament\Resources\Stages\RelationManagers;
 
-use App\Enums\Language;
 use App\Models\Prompt;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -27,22 +25,26 @@ class PromptsRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            Textarea::make('body')
-                ->label('Main question')
-                ->required()
+            Textarea::make('body_en')
+                ->label('English question')
                 ->rows(3)
-                ->extraInputAttributes(['dir' => 'auto'])
+                ->extraInputAttributes(['dir' => 'ltr'])
                 ->columnSpanFull(),
-            Textarea::make('details')
-                ->label('Supporting details')
+            Textarea::make('details_en')
+                ->label('English supporting details')
+                ->rows(2)
+                ->extraInputAttributes(['dir' => 'ltr'])
+                ->columnSpanFull(),
+            Textarea::make('body_he')
+                ->label('Hebrew question')
                 ->rows(3)
-                ->extraInputAttributes(['dir' => 'auto'])
-                ->helperText('Optional guidance shown under the main question.')
+                ->extraInputAttributes(['dir' => 'rtl'])
                 ->columnSpanFull(),
-            Select::make('language')
-                ->options(Language::class)
-                ->default(Language::English)
-                ->required(),
+            Textarea::make('details_he')
+                ->label('Hebrew supporting details')
+                ->rows(2)
+                ->extraInputAttributes(['dir' => 'rtl'])
+                ->columnSpanFull(),
             Toggle::make('is_hidden')
                 ->label('Hidden from participants')
                 ->inline(false),
@@ -52,26 +54,41 @@ class PromptsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->recordTitle(fn (Prompt $record) => Str::limit($record->body, 40))
+            ->recordTitle(fn (Prompt $record) => Str::limit($record->bodyFor('en') ?: $record->bodyFor('he'), 40))
             ->defaultSort('sort')
             ->reorderable('sort')
             ->paginated(false)
             ->modifyQueryUsing(fn ($query) => $query->withCount('responses'))
             ->columns([
                 TextColumn::make('number')->label('#')->state(fn ($rowLoop) => $rowLoop->iteration),
-                TextColumn::make('body')
-                    ->label('Main question')
+                TextColumn::make('body_en')
+                    ->label('English')
                     ->wrap()
-                    ->description(fn (Prompt $record) => $record->details)
-                    ->extraAttributes(fn (Prompt $record) => ['dir' => $record->language->dir()]),
-                TextColumn::make('language')->badge(),
+                    ->limit(80)
+                    ->description(fn (Prompt $record) => $record->details_en)
+                    ->placeholder('—'),
+                TextColumn::make('body_he')
+                    ->label('Hebrew')
+                    ->wrap()
+                    ->limit(80)
+                    ->description(fn (Prompt $record) => $record->details_he)
+                    ->extraAttributes(['dir' => 'rtl'])
+                    ->placeholder('—'),
                 IconColumn::make('is_hidden')->label('Hidden')->boolean()
                     ->trueIcon(Heroicon::OutlinedEyeSlash)->falseIcon(Heroicon::OutlinedEye)
                     ->trueColor('warning')->falseColor('gray'),
                 TextColumn::make('responses_count')->label('Responses'),
             ])
             ->headerActions([
-                CreateAction::make()->label('Add prompt'),
+                CreateAction::make()
+                    ->label('Add prompt')
+                    ->mutateFormDataUsing(function (array $data) {
+                        if (blank($data['body_en'] ?? null) && blank($data['body_he'] ?? null)) {
+                            $data['body_en'] = 'Untitled prompt';
+                        }
+
+                        return $data;
+                    }),
                 $this->bulkAddAction(),
             ])
             ->recordActions([
@@ -92,21 +109,17 @@ class PromptsRelationManager extends RelationManager
     private function bulkAddAction(): Action
     {
         return Action::make('bulkAdd')
-            ->label('Bulk add')
+            ->label('Bulk add (English)')
             ->icon(Heroicon::OutlinedClipboardDocumentList)
             ->color('gray')
-            ->modalHeading('Paste prompts, one per line')
+            ->modalHeading('Paste English prompts, one per line')
             ->schema([
                 Textarea::make('lines')
-                    ->label('Prompts')
+                    ->label('English prompts')
                     ->rows(12)
                     ->required()
-                    ->extraInputAttributes(['dir' => 'auto'])
-                    ->helperText('Each non-empty line becomes one prompt, added after the existing ones.'),
-                Select::make('language')
-                    ->options(Language::class)
-                    ->default(Language::English)
-                    ->required(),
+                    ->extraInputAttributes(['dir' => 'ltr'])
+                    ->helperText('Each non-empty line becomes one prompt. Add Hebrew text later by editing.'),
             ])
             ->action(function (array $data) {
                 $lines = collect(preg_split('/\r\n|\r|\n/', $data['lines']))
@@ -115,8 +128,8 @@ class PromptsRelationManager extends RelationManager
 
                 foreach ($lines as $line) {
                     $this->getOwnerRecord()->prompts()->create([
-                        'body' => $line,
-                        'language' => $data['language'],
+                        'body_en' => $line,
+                        'body_he' => null,
                     ]);
                 }
 

@@ -10,10 +10,16 @@ class PromptFactory extends Factory
 {
     public function definition(): array
     {
+        $en = fake()->sentence(10).'?';
+
         return [
             'stage_id' => Stage::factory(),
-            'body' => fake()->sentence(10).'?',
+            'body' => $en,
+            'body_en' => $en,
+            'body_he' => 'שאלה לדוגמה בעברית?',
             'details' => fake()->optional(0.6)->sentence(12),
+            'details_en' => fake()->optional(0.6)->sentence(12),
+            'details_he' => 'פרטים תומכים בעברית.',
             'language' => Language::English,
         ];
     }
@@ -21,11 +27,9 @@ class PromptFactory extends Factory
     public function hebrew(): static
     {
         return $this->state(fn () => [
-            'body' => fake()->randomElement([
-                'ספרו על רגע שבו הרגשתם שייכות.',
-                'מה הייתם משנים בבית הספר שלכם, ולמה?',
-                'תארו אדם שהשפיע עליכם, "במילים שלכם".',
-            ]),
+            'body' => 'ספרו על רגע שבו הרגשתם שייכות.',
+            'body_en' => 'Describe a moment when you felt you belonged.',
+            'body_he' => 'ספרו על רגע שבו הרגשתם שייכות.',
             'language' => Language::Hebrew,
         ]);
     }

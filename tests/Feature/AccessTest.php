@@ -22,22 +22,36 @@ it('sends guests to the login page, and API guests get 401', function () {
     $this->putJson(route('participant.save', $prompt->id), ['body' => 'x'])->assertUnauthorized();
 });
 
-it('signed-in participants see a read-only overview of all prompts first', function () {
+it('signed-in participants see Part 1 and Part 2 links on the home hub', function () {
+    $p = Participant::factory()->create();
+
+    $this->actingAs($p, 'participant')
+        ->get(route('participant.home'))
+        ->assertOk()
+        ->assertSee(__('What would you like to do?'))
+        ->assertSee(route('participant.part1'), false)
+        ->assertSee(route('part2.entry'), false);
+});
+
+it('signed-in participants see a read-only overview of all prompts in Part 1', function () {
     $stage = Stage::factory()->create(['title' => 'Warm-up']);
     $prompt = Prompt::factory()->create([
         'stage_id' => $stage->id,
-        'body' => 'Describe a moment of belonging.',
-        'details' => 'Who was there with you?',
+        'body_en' => 'Describe a moment of belonging.',
+        'details_en' => 'Who was there with you?',
+        'body_he' => 'תארו רגע של שייכות.',
+        'details_he' => 'מי היה שם איתכם?',
     ]);
     $hidden = Prompt::factory()->create([
         'stage_id' => $stage->id,
-        'body' => 'Hidden prompt text',
+        'body_en' => 'Hidden prompt text',
+        'body_he' => 'טקסט מוסתר',
         'is_hidden' => true,
     ]);
     $p = Participant::factory()->create();
 
     $this->actingAs($p, 'participant')
-        ->get(route('participant.home'))
+        ->get(route('participant.part1'))
         ->assertOk()
         ->assertSee(__('What you will write'))
         ->assertSee('Warm-up')
@@ -50,10 +64,12 @@ it('signed-in participants see a read-only overview of all prompts first', funct
     expect($hidden->is_hidden)->toBeTrue();
 });
 
-it('stage page shows supporting details and add-another-answer', function () {
+it('stage page shows bilingual prompt text and two answer boxes', function () {
     $prompt = Prompt::factory()->create([
-        'body' => 'Main question here?',
-        'details' => 'Supporting detail text.',
+        'body_en' => 'Main question here?',
+        'details_en' => 'Supporting detail text.',
+        'body_he' => 'שאלה ראשית כאן?',
+        'details_he' => 'פרט תומך.',
     ]);
     $p = Participant::factory()->create();
 
@@ -62,10 +78,14 @@ it('stage page shows supporting details and add-another-answer', function () {
         ->assertOk()
         ->assertSee('Main question here?')
         ->assertSee('Supporting detail text.')
-        ->assertSee(__('Add Another Answer'));
+        ->assertSee('שאלה ראשית כאן?')
+        ->assertSee(__('English answer'))
+        ->assertSee(__('Hebrew answer'))
+        ->assertSee(__('Upload files'))
+        ->assertSee(__('Show prompts in'));
 });
 
-it('first stage Back link returns to the overview', function () {
+it('first stage Back link returns to the Part 1 overview', function () {
     $stage = Stage::factory()->create();
     Prompt::factory()->create(['stage_id' => $stage->id]);
     $p = Participant::factory()->create();
@@ -73,7 +93,7 @@ it('first stage Back link returns to the overview', function () {
     $this->actingAs($p, 'participant')
         ->get(route('participant.stage', $stage))
         ->assertOk()
-        ->assertSee(route('participant.home'), false)
+        ->assertSee(route('participant.part1'), false)
         ->assertSee(__('Overview'));
 });
 
@@ -84,11 +104,11 @@ it('one participant cannot overwrite another participant\'s response', function 
 
     app(SelectPrompt::class)($alice, $prompt);
     $this->actingAs($alice, 'participant')
-        ->putJson(route('participant.save', $prompt->id), ['body' => 'Alice wrote this'])->assertOk();
+        ->putJson(route('participant.save', $prompt->id), ['body' => 'Alice wrote this', 'language' => 'en'])->assertOk();
 
     // Bob tries to sneak a participant_id in; it must be ignored.
     $this->actingAs($bob, 'participant')
-        ->putJson(route('participant.save', $prompt->id), ['body' => 'Bob wrote this', 'participant_id' => $alice->id])
+        ->putJson(route('participant.save', $prompt->id), ['body' => 'Bob wrote this', 'language' => 'en', 'participant_id' => $alice->id])
         ->assertOk();
 
     expect(Response::where('participant_id', $alice->id)->sole()->body)->toBe('Alice wrote this')
@@ -100,7 +120,7 @@ it('a participant only sees their own text on the stage page', function () {
     $alice = Participant::factory()->create();
     $bob = Participant::factory()->create();
     app(SelectPrompt::class)($alice, $prompt);
-    $this->actingAs($alice, 'participant')->putJson(route('participant.save', $prompt->id), ['body' => 'SECRET-ALICE']);
+    $this->actingAs($alice, 'participant')->putJson(route('participant.save', $prompt->id), ['body' => 'SECRET-ALICE', 'language' => 'en']);
 
     $this->actingAs($bob, 'participant')
         ->get(route('participant.stage', $prompt->stage))
@@ -117,9 +137,9 @@ it('going back and forward loads the right saved text', function () {
 
     $this->actingAs($me, 'participant');
     $this->postJson(route('participant.select', $p1));
-    $this->putJson(route('participant.save', $p1->id), ['body' => 'Stage one text']);
+    $this->putJson(route('participant.save', $p1->id), ['body' => 'Stage one text', 'language' => 'en']);
     $this->postJson(route('participant.select', $p2));
-    $this->putJson(route('participant.save', $p2->id), ['body' => 'טקסט של שלב שתיים']);
+    $this->putJson(route('participant.save', $p2->id), ['body' => 'טקסט של שלב שתיים', 'language' => 'he']);
 
     $this->get(route('participant.stage', $s1))->assertSee('Stage one text')->assertDontSee('טקסט של שלב שתיים');
     $this->get(route('participant.stage', $s2))->assertSee('טקסט של שלב שתיים')->assertSee('dir="rtl"', false);
@@ -165,7 +185,8 @@ it('organizers can view-as a participant read-only without changing responses', 
     $participant = Participant::factory()->create(['name' => 'Dana']);
     app(SelectPrompt::class)($participant, $prompt);
     $response = Response::where('participant_id', $participant->id)->where('prompt_id', $prompt->id)->sole();
-    $response->forceFill(['body' => 'Dana secret answer', 'last_saved_at' => now()])->save();
+    $response->setAnswersMap(['en' => 'Dana secret answer', 'he' => '']);
+    $response->forceFill(['last_saved_at' => now()])->save();
     $savedAt = $response->fresh()->last_saved_at;
 
     $organizer = User::factory()->create();

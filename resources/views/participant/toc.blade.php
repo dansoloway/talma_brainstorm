@@ -1,3 +1,8 @@
+@php
+    use App\Enums\Part;
+    $part = $part ?? Part::Part1;
+    $stageRoute = $part === Part::Part3 ? 'participant.part3.stage' : 'participant.stage';
+@endphp
 <x-layout :title="__('Overview')">
 <header class="topbar">
     <div class="topbar-inner">
@@ -13,9 +18,10 @@
         </a>
         <div class="topbar-end">
             <span class="who">{{ $participant->name }}</span>
+            <a class="topbar-link" href="{{ route('participant.home') }}">{{ __('All parts') }}</a>
             <nav class="stage-nav" aria-label="{{ __('Stages') }}">
                 @foreach ($stages as $i => $s)
-                    <a href="{{ route('participant.stage', $s) }}"
+                    <a href="{{ route($stageRoute, $s) }}"
                        class="stage-dot"
                        title="{{ $s->title }}">{{ $i + 1 }}</a>
                 @endforeach
@@ -25,11 +31,13 @@
 </header>
 
 <main class="page">
-    <p class="eyebrow">{{ __('Overview') }}</p>
+    <p class="eyebrow">{{ __($part->label()) }} · {{ __('Overview') }}</p>
     <h1>{{ __('What you will write') }}</h1>
     <p class="intro">
         {{ __('Here are all the prompts, grouped by stage. This page is read-only — start when you are ready.') }}
     </p>
+
+    <x-lang-toggle :writing-lang="$writingLang" />
 
     <div class="toc">
         @foreach ($stages as $i => $stage)
@@ -41,9 +49,9 @@
 
                 <ol class="toc-prompts">
                     @forelse ($stage->prompts as $prompt)
-                        <li class="toc-prompt" dir="{{ $prompt->language->dir() }}">
+                        <li class="toc-prompt">
                             <span class="toc-num" aria-hidden="true">{{ $loop->iteration }}</span>
-                            <x-prompt-text :prompt="$prompt" />
+                            <x-prompt-text :prompt="$prompt" :writing-lang="$writingLang" />
                         </li>
                     @empty
                         <li class="empty">{{ __('No prompts on this stage yet.') }}</li>
@@ -55,7 +63,16 @@
 
     <footer class="pager">
         <span></span>
-        <a class="btn btn-primary" href="{{ route('participant.stage', $firstStage) }}">{{ __('Start writing') }}</a>
+        <a class="btn btn-primary" href="{{ route($stageRoute, $firstStage) }}">{{ __('Start writing') }}</a>
     </footer>
 </main>
+@php($tocConfig = [
+    'writingLang' => $writingLang->value,
+    'urls' => [
+        'writingLanguage' => url('/api/writing-language'),
+        'ping' => url('/api/ping'),
+    ],
+])
+<script type="application/json" id="lang-toggle-config">{!! json_encode($tocConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+<script src="{{ asset('js/lang-toggle.js') }}?v={{ filemtime(public_path('js/lang-toggle.js')) }}"></script>
 </x-layout>

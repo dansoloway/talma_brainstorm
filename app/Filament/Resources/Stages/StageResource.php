@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Stages;
 
+use App\Enums\Part;
 use App\Filament\Resources\Stages\Pages\CreateStage;
 use App\Filament\Resources\Stages\Pages\EditStage;
 use App\Filament\Resources\Stages\Pages\ListStages;
@@ -17,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class StageResource extends Resource
 {
@@ -26,9 +28,16 @@ class StageResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'title';
 
+    protected static ?string $navigationLabel = 'Stages';
+
     protected static ?int $navigationSort = 1;
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Setup';
+    protected static string|\UnitEnum|null $navigationGroup = 'Part 1';
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->where('part', Part::Part1->value);
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -55,8 +64,8 @@ class StageResource extends Resource
                 TextColumn::make('visible_prompts_count')
                     ->label('Prompts')
                     ->badge()
-                    ->color(fn (int $state) => $state === 10 ? 'success' : 'warning')
-                    ->tooltip(fn (int $state) => $state === 10 ? null : 'Each stage should have 10 visible prompts'),
+                    ->color(fn (int $state) => $state === 5 ? 'success' : 'warning')
+                    ->tooltip(fn (int $state) => $state === 5 ? null : 'Each stage usually has about 5 bilingual prompts'),
                 TextColumn::make('responses_count')->label('Responses'),
             ])
             ->recordActions([

@@ -1,12 +1,8 @@
 /*
- * Participant stage page: selection + autosave.
+ * Participant stage page: selection + bilingual autosave.
  *
- * Rules (see .cursor/rules/autosave.mdc):
- *  - save ~2s after typing stops, only if the text changed
- *  - save immediately on blur, navigation, tab hidden and page close
- *  - keep a localStorage copy on every keystroke; clear it only after the server confirms that exact text
- *  - on failure keep the text and retry with backoff, forever; refresh the CSRF token on 419
- *  - each selected prompt can hold several answer boxes ("Add Another Answer")
+ * Each selected prompt has English + Hebrew answer boxes.
+ * Language toggle (lang-toggle.js) only changes which prompt text is shown.
  */
 (function () {
   'use strict';
@@ -15,26 +11,24 @@
   var T = config.text;
   var DEBOUNCE_MS = 2000;
   var PING_MS = 5 * 60 * 1000;
-  var MAX_ANSWERS = config.maxAnswers || 5;
   var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
   var counterEl = document.getElementById('counter');
   var toastEl = document.getElementById('toast');
   var navigating = false;
   var signedOut = false;
 
-  // ---------- localStorage (never let it break the page) ----------
   var storePrefix = 'pwa:' + config.participantId + ':';
-  function storeKey(promptId, index) { return storePrefix + promptId + ':' + index; }
-  function storeGet(promptId, index) {
-    try { return JSON.parse(localStorage.getItem(storeKey(promptId, index))); } catch (e) { return null; }
+  function storeKey(promptId, lang) { return storePrefix + promptId + ':' + lang; }
+  function storeGet(promptId, lang) {
+    try { return JSON.parse(localStorage.getItem(storeKey(promptId, lang))); } catch (e) { return null; }
   }
-  function storeSet(promptId, index, text) {
-    try { localStorage.setItem(storeKey(promptId, index), JSON.stringify({ text: text, t: Date.now() })); } catch (e) {}
+  function storeSet(promptId, lang, text) {
+    try { localStorage.setItem(storeKey(promptId, lang), JSON.stringify({ text: text, t: Date.now() })); } catch (e) {}
   }
-  function storeClearIf(promptId, index, text) {
+  function storeClearIf(promptId, lang, text) {
     try {
-      var cur = storeGet(promptId, index);
-      if (cur && cur.text === text) localStorage.removeItem(storeKey(promptId, index));
+      var cur = storeGet(promptId, lang);
+      if (cur && cur.text === text) localStorage.removeItem(storeKey(promptId, lang));
     } catch (e) {}
   }
   function storeKeys() {
@@ -48,7 +42,6 @@
     return ids;
   }
 
-  // ---------- HTTP ----------
   function url(name, id) { return config.urls[name].replace('__ID__', id); }
 
   function request(method, href, body, opts) {
@@ -83,15 +76,10 @@
     toast._t = setTimeout(function () { toastEl.hidden = true; }, 6000);
   }
 
-  function answerLabel(n) {
-    return (T.answerLabel || 'Answer :n').replace(':n', String(n));
-  }
-
-  // ---------- one answer slot ----------
   function Answer(box, block) {
     this.box = box;
     this.block = block;
-    this.index = parseInt(block.getAttribute('data-answer-index'), 10) || 0;
+    this.lang = block.getAttribute('data-answer-lang') || 'en';
     this.textarea = block.querySelector('.answer');
     this.statusEl = block.querySelector('.status');
     this.serverText = this.textarea.value;
@@ -116,7 +104,7 @@
     var self = this;
     self.userEdited = true;
     if (config.preview) { self.setStatus('previewNote'); return; }
-    storeSet(self.box.id, self.index, self.textarea.value);
+    storeSet(self.box.id, self.lang, self.textarea.value);
     if (!self.failed) self.setStatus(null);
     clearTimeout(self.timer);
     self.timer = setTimeout(function () { self.save(); }, DEBOUNCE_MS);
@@ -144,7 +132,7 @@
       body: text,
       clear: text === '' && self.userEdited,
       client_seq: seq,
-      answer_index: self.index
+      language: self.lang
     }, opts)
       .then(function (r) {
         if (r.ok) return r.json();
@@ -166,7 +154,7 @@
         self.savedAt = Date.now();
         self.failed = false;
         self.retryDelay = 2000;
-        storeClearIf(self.box.id, self.index, self.serverText);
+        storeClearIf(self.box.id, self.lang, self.serverText);
         self.inflight = null;
         if (self.dirty()) return self.save();
         self.setStatus('saved');
@@ -202,9 +190,9 @@
   };
 
   Answer.prototype.restoreLocal = function () {
-    var local = storeGet(this.box.id, this.index);
+    var local = storeGet(this.box.id, this.lang);
     if (!local || typeof local.text !== 'string') return;
-    if (local.text === this.serverText) { storeClearIf(this.box.id, this.index, local.text); return; }
+    if (local.text === this.serverText) { storeClearIf(this.box.id, this.lang, local.text); return; }
     if (local.t > this.savedAt) {
       this.textarea.value = local.text;
       if (local.text !== '') this.userEdited = true;
@@ -212,7 +200,6 @@
     }
   };
 
-  // ---------- one Box per prompt ----------
   var boxes = [];
 
   function Box(li) {
@@ -221,15 +208,10 @@
     this.checkbox = li.querySelector('.pick-box');
     this.writer = li.querySelector('.writer');
     this.answersEl = li.querySelector('.answers');
-    this.addBtn = li.querySelector('.add-answer');
     this.keptNote = li.querySelector('.kept-note');
     this.savedAt = parseInt(li.getAttribute('data-saved-at'), 10) || 0;
     this.answers = [];
     this.bindExistingAnswers();
-    if (this.addBtn) {
-      this.addBtn.addEventListener('click', function () { this.addAnswer(); }.bind(this));
-    }
-    this.refreshAddButton();
   }
 
   Box.prototype.bindExistingAnswers = function () {
@@ -238,7 +220,6 @@
     self.answersEl.querySelectorAll('.answer-block').forEach(function (block) {
       self.answers.push(self.wireAnswer(block));
     });
-    self.refreshAnswerLabels();
   };
 
   Box.prototype.wireAnswer = function (block) {
@@ -248,8 +229,147 @@
     autoGrow(answer.textarea);
     if (!config.preview) answer.restoreLocal();
     if (answer.serverText !== '' && !answer.dirty()) answer.setStatus('saved');
+    wireAttachments(this, block);
     return answer;
   };
+
+  function wireAttachments(box, block) {
+    if (config.preview) return;
+    var root = block.querySelector('[data-attachments]');
+    if (!root) return;
+    var lang = root.getAttribute('data-language') || 'en';
+    var list = root.querySelector('.attachment-list');
+    var fileInput = root.querySelector('.attachment-file');
+    var linkBtn = root.querySelector('.attachment-link-btn');
+    var linkForm = root.querySelector('.attachment-link-form');
+    var linkCancel = root.querySelector('.attachment-link-cancel');
+    var statusEl = root.querySelector('.attachment-status');
+
+    function setStatus(msg) {
+      if (statusEl) statusEl.textContent = msg || '';
+    }
+
+    function addItem(att) {
+      if (!list || !att) return;
+      var li = document.createElement('li');
+      li.className = 'attachment-item';
+      li.setAttribute('data-attachment-id', att.id);
+      var a = document.createElement('a');
+      a.href = att.url;
+      a.textContent = att.name;
+      if (att.kind === 'link') {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+      li.appendChild(a);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'attachment-remove';
+      btn.setAttribute('data-remove-attachment', '');
+      btn.setAttribute('aria-label', T.remove || 'Remove');
+      btn.textContent = '×';
+      li.appendChild(btn);
+      list.appendChild(li);
+    }
+
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(fileInput.files || []);
+        fileInput.value = '';
+        if (!files.length) return;
+        setStatus(T.uploading || 'Uploading…');
+        var chain = Promise.resolve();
+        files.forEach(function (file) {
+          chain = chain.then(function () {
+            var fd = new FormData();
+            fd.append('file', file);
+            fd.append('language', lang);
+            return fetch(url('upload', box.id), {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+                'X-Requested-With': 'XMLHttpRequest'
+              },
+              body: fd
+            }).then(function (r) {
+              if (r.status === 419) return refreshCsrf().then(function () { throw new Error('csrf'); });
+              if (!r.ok) throw new Error('upload');
+              return r.json();
+            }).then(function (data) {
+              addItem(data.attachment);
+            });
+          });
+        });
+        chain.then(function () { setStatus(''); }).catch(function () {
+          setStatus(T.uploadFailed || 'Upload failed');
+          toast(T.uploadFailed || 'Upload failed');
+        });
+      });
+    }
+
+    if (linkBtn && linkForm) {
+      linkBtn.addEventListener('click', function () {
+        linkForm.hidden = false;
+        var input = linkForm.querySelector('.attachment-link-url');
+        if (input) input.focus();
+      });
+      if (linkCancel) {
+        linkCancel.addEventListener('click', function () {
+          linkForm.hidden = true;
+          linkForm.reset();
+        });
+      }
+      linkForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var urlInput = linkForm.querySelector('.attachment-link-url');
+        var titleInput = linkForm.querySelector('.attachment-link-title');
+        var linkUrl = urlInput ? urlInput.value.trim() : '';
+        if (!linkUrl) return;
+        setStatus(T.saving || 'Saving…');
+        request('POST', url('link', box.id), {
+          language: lang,
+          url: linkUrl,
+          title: titleInput ? titleInput.value.trim() : ''
+        }).then(function (r) {
+          if (!r.ok) throw new Error('link');
+          return r.json();
+        }).then(function (data) {
+          addItem(data.attachment);
+          linkForm.hidden = true;
+          linkForm.reset();
+          setStatus('');
+        }).catch(function () {
+          setStatus(T.linkFailed || 'Could not save the link');
+          toast(T.linkFailed || 'Could not save the link');
+        });
+      });
+    }
+
+    root.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-remove-attachment]');
+      if (!btn) return;
+      var item = btn.closest('.attachment-item');
+      if (!item) return;
+      var id = item.getAttribute('data-attachment-id');
+      if (!id) return;
+      fetch(config.urls.destroyAttachment.replace('__ID__', id), {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: {
+          'Accept': 'application/json',
+          'X-CSRF-TOKEN': csrf,
+          'X-Requested-With': 'XMLHttpRequest'
+        }
+      }).then(function (r) {
+        if (!r.ok) throw new Error('delete');
+        item.remove();
+      }).catch(function () {
+        toast(T.network);
+      });
+    });
+  }
 
   Box.prototype.selected = function () { return this.li.getAttribute('data-selected') === '1'; };
 
@@ -266,75 +386,18 @@
       .then(function (r) { return r.every(Boolean); });
   };
 
-  Box.prototype.refreshAnswerLabels = function () {
-    var many = this.answers.length > 1;
-    this.answers.forEach(function (a, i) {
-      var label = a.block.querySelector('.answer-label');
-      if (!many) {
-        if (label) label.remove();
-        return;
-      }
-      if (!label) {
-        label = document.createElement('p');
-        label.className = 'answer-label';
-        a.block.insertBefore(label, a.textarea);
-      }
-      label.textContent = answerLabel(i + 1);
-    });
-  };
-
-  Box.prototype.refreshAddButton = function () {
-    if (!this.addBtn) return;
-    this.addBtn.disabled = config.preview || this.answers.length >= MAX_ANSWERS;
-  };
-
-  Box.prototype.addAnswer = function (text) {
-    if (this.answers.length >= MAX_ANSWERS) {
-      toast(T.answersAtMax || T.atMax);
-      return null;
-    }
-    var index = this.answers.length;
-    var block = document.createElement('div');
-    block.className = 'answer-block';
-    block.setAttribute('data-answer-index', String(index));
-    block.innerHTML =
-      '<p class="answer-label"></p>' +
-      '<textarea class="answer" rows="5" aria-label="' + (T.answerLabel || 'Answer') + '"></textarea>' +
-      '<span class="status" aria-live="polite"></span>';
-    var textarea = block.querySelector('.answer');
-    textarea.dir = this.li.getAttribute('dir') || 'auto';
-    textarea.value = typeof text === 'string' ? text : '';
-    if (config.preview) textarea.readOnly = true;
-    this.answersEl.appendChild(block);
-    var answer = this.wireAnswer(block);
-    this.answers.push(answer);
-    this.refreshAnswerLabels();
-    this.refreshAddButton();
-    if (!config.preview) answer.textarea.focus();
-    return answer;
-  };
-
   Box.prototype.setAnswers = function (answers) {
-    var list = Array.isArray(answers) && answers.length ? answers : [''];
-    this.answersEl.innerHTML = '';
-    this.answers = [];
+    var map = answers && typeof answers === 'object' ? answers : {};
     var self = this;
-    list.forEach(function (text, index) {
-      var block = document.createElement('div');
-      block.className = 'answer-block';
-      block.setAttribute('data-answer-index', String(index));
-      block.innerHTML =
-        '<textarea class="answer" rows="5" aria-label="' + (T.answerLabel || 'Answer') + '"></textarea>' +
-        '<span class="status" aria-live="polite"></span>';
-      var textarea = block.querySelector('.answer');
-      textarea.dir = self.li.getAttribute('dir') || 'auto';
-      textarea.value = typeof text === 'string' ? text : '';
-      if (config.preview) textarea.readOnly = true;
-      self.answersEl.appendChild(block);
-      self.answers.push(self.wireAnswer(block));
+    this.answers.forEach(function (a) {
+      var text = typeof map[a.lang] === 'string' ? map[a.lang] : '';
+      a.textarea.value = text;
+      a.serverText = text;
+      a.userEdited = false;
+      autoGrow(a.textarea);
+      if (text !== '') a.setStatus('saved');
+      else a.setStatus(null);
     });
-    this.refreshAnswerLabels();
-    this.refreshAddButton();
   };
 
   Box.prototype.showWriter = function (show) {
@@ -370,7 +433,7 @@
         toast(msg);
         return;
       }
-      if (want && res.data && Array.isArray(res.data.answers)) {
+      if (want && res.data && res.data.answers) {
         self.setAnswers(res.data.answers);
       }
       self.showWriter(want);
@@ -385,7 +448,6 @@
     });
   };
 
-  // ---------- page-level helpers ----------
   function selectedCount() {
     return boxes.filter(function (b) { return b.selected(); }).length;
   }
@@ -427,22 +489,21 @@
     storeKeys().forEach(function (key) {
       var parts = key.split(':');
       var id = parts[0];
-      var index = parseInt(parts[1] || '0', 10) || 0;
+      var lang = parts[1] === 'he' ? 'he' : 'en';
       if (here[id]) return;
-      var local = storeGet(id, index);
+      var local = storeGet(id, lang);
       if (!local || typeof local.text !== 'string' || local.text === '') return;
       request('PUT', url('save', id), {
         body: local.text,
         clear: false,
         client_seq: Date.now(),
-        answer_index: index
+        language: lang
       })
-        .then(function (r) { if (r.ok) storeClearIf(id, index, local.text); })
+        .then(function (r) { if (r.ok) storeClearIf(id, lang, local.text); })
         .catch(function () {});
     });
   }
 
-  // ---------- wire up ----------
   document.querySelectorAll('.prompt[data-prompt-id]').forEach(function (li) {
     var b = new Box(li);
     boxes.push(b);

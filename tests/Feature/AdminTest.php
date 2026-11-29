@@ -43,9 +43,8 @@ it('bulk adds prompts, one per line, skipping blank lines', function () {
     Livewire::test(PromptsRelationManager::class, ['ownerRecord' => $stage, 'pageClass' => EditStage::class])
         ->callTableAction('bulkAdd', data: [
             'lines' => "First prompt\n\n  שאלה שנייה  \nThird",
-            'language' => 'he',
         ])
         ->assertHasNoTableActionErrors();
 
-    expect($stage->prompts()->pluck('body')->all())->toBe(['First prompt', 'שאלה שנייה', 'Third']);
+    expect($stage->prompts()->pluck('body_en')->all())->toBe(['First prompt', 'שאלה שנייה', 'Third']);
 });

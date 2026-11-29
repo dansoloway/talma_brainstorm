@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\Language;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Response extends Model
 {
@@ -29,44 +31,68 @@ class Response extends Model
     }
 
     /**
-     * @return list<string>
+     * @return array{en: string, he: string}
      */
-    public function answersList(): array
+    public function answersMap(): array
     {
         $answers = $this->answers;
 
-        if (is_array($answers) && $answers !== []) {
-            $list = array_values(array_map(static fn ($answer) => (string) $answer, $answers));
-            $hasAnswerText = array_filter($list, static fn (string $answer) => trim($answer) !== '') !== [];
-
-            // Legacy rows / admin force-fills may update body without syncing answers.
-            if (! $hasAnswerText && trim((string) $this->body) !== '') {
-                return [(string) $this->body];
-            }
-
-            return $list;
+        if (is_array($answers) && (array_key_exists('en', $answers) || array_key_exists('he', $answers))) {
+            return [
+                'en' => (string) ($answers['en'] ?? ''),
+                'he' => (string) ($answers['he'] ?? ''),
+            ];
         }
 
-        return [(string) $this->body];
+        if (is_array($answers) && $answers !== [] && array_is_list($answers)) {
+            return [
+                'en' => (string) ($answers[0] ?? ''),
+                'he' => (string) ($answers[1] ?? ''),
+            ];
+        }
+
+        $body = (string) $this->body;
+
+        return [
+            'en' => $body,
+            'he' => '',
+        ];
     }
 
     /**
-     * @return list<int>
+     * @return array{en: int, he: int}
      */
-    public function answerSaveSeqsList(): array
+    public function answerSaveSeqsMap(): array
     {
         $seqs = $this->answer_save_seqs;
 
-        if (! is_array($seqs)) {
-            return [];
+        if (is_array($seqs) && (array_key_exists('en', $seqs) || array_key_exists('he', $seqs))) {
+            return [
+                'en' => (int) ($seqs['en'] ?? 0),
+                'he' => (int) ($seqs['he'] ?? 0),
+            ];
         }
 
-        return array_values(array_map(static fn ($seq) => (int) $seq, $seqs));
+        if (is_array($seqs) && array_is_list($seqs)) {
+            return [
+                'en' => (int) ($seqs[0] ?? 0),
+                'he' => (int) ($seqs[1] ?? 0),
+            ];
+        }
+
+        return ['en' => 0, 'he' => 0];
+    }
+
+    public function answerFor(Language|string $language): string
+    {
+        $key = $language instanceof Language ? $language->value : (string) $language;
+
+        return $this->answersMap()[$key] ?? '';
     }
 
     public function hasText(): bool
     {
-        foreach ($this->answersList() as $answer) {
+        foreach ($this->answersMap() as $answer) {
             if (trim($answer) !== '') {
                 return true;
             }
@@ -78,35 +104,75 @@ class Response extends Model
     /** Flatten answers for CSV / admin tables. */
     public function displayBody(): string
     {
-        $parts = array_values(array_filter(
-            $this->answersList(),
-            static fn (string $answer) => trim($answer) !== '',
-        ));
+        $map = $this->answersMap();
+        $parts = [];
+
+        if (trim($map['en']) !== '') {
+            $parts[] = "English:\n".$map['en'];
+        }
+        if (trim($map['he']) !== '') {
+            $parts[] = "Hebrew:\n".$map['he'];
+        }
 
         return implode("\n\n---\n\n", $parts);
     }
 
     /**
-     * @param  list<string>  $answers
+     * @param  array{en?: string, he?: string}  $answers
      */
-    public function setAnswersList(array $answers): void
+    public function setAnswersMap(array $answers): void
     {
-        $normalized = array_values(array_map(static fn ($answer) => (string) $answer, $answers));
+        $map = [
+            'en' => (string) ($answers['en'] ?? ''),
+            'he' => (string) ($answers['he'] ?? ''),
+        ];
 
-        if ($normalized === []) {
-            $normalized = [''];
+        $this->answers = $map;
+
+        $parts = [];
+        if (trim($map['en']) !== '') {
+            $parts[] = $map['en'];
+        }
+        if (trim($map['he']) !== '') {
+            $parts[] = $map['he'];
         }
 
-        $this->answers = $normalized;
-
-        $parts = array_values(array_filter(
-            $normalized,
-            static fn (string $answer) => trim($answer) !== '',
-        ));
-
-        // Set body from the new answers only — do not call displayBody()/answersList()
-        // here, or the legacy body fallback can resurrect cleared text.
         $this->body = implode("\n\n---\n\n", $parts);
+    }
+
+    /** @return array{en: string, he: string} */
+    public function promptBodiesFromSnapshot(): array
+    {
+        $decoded = json_decode((string) $this->prompt_body_snapshot, true);
+
+        if (is_array($decoded) && (isset($decoded['en']) || isset($decoded['he']))) {
+            return [
+                'en' => (string) ($decoded['en'] ?? ''),
+                'he' => (string) ($decoded['he'] ?? ''),
+            ];
+        }
+
+        return [
+            'en' => (string) $this->prompt_body_snapshot,
+            'he' => '',
+        ];
+    }
+
+    /** @return array{en: ?string, he: ?string} */
+    public function promptDetailsFromSnapshot(): array
+    {
+        $decoded = json_decode((string) $this->prompt_details_snapshot, true);
+
+        if (is_array($decoded) && (array_key_exists('en', $decoded) || array_key_exists('he', $decoded))) {
+            return [
+                'en' => filled($decoded['en'] ?? null) ? (string) $decoded['en'] : null,
+                'he' => filled($decoded['he'] ?? null) ? (string) $decoded['he'] : null,
+            ];
+        }
+
+        $legacy = filled($this->prompt_details_snapshot) ? (string) $this->prompt_details_snapshot : null;
+
+        return ['en' => $legacy, 'he' => null];
     }
 
     public function participant(): BelongsTo
@@ -122,5 +188,10 @@ class Response extends Model
     public function stage(): BelongsTo
     {
         return $this->belongsTo(Stage::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(ResponseAttachment::class)->orderBy('sort')->orderBy('id');
     }
 }

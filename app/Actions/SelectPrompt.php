@@ -58,10 +58,10 @@ class SelectPrompt
             $response->participant_id = $participant->id;
             $response->prompt_id = $prompt->id;
             $response->stage_id = $prompt->stage_id;
-            $response->prompt_body_snapshot = $prompt->body;
-            $response->prompt_details_snapshot = $prompt->details;
-            $response->setAnswersList(['']);
-            $response->answer_save_seqs = [0];
+            $response->prompt_body_snapshot = json_encode($prompt->bodiesSnapshot(), JSON_UNESCAPED_UNICODE);
+            $response->prompt_details_snapshot = json_encode($prompt->detailsSnapshot(), JSON_UNESCAPED_UNICODE);
+            $response->setAnswersMap(['en' => '', 'he' => '']);
+            $response->answer_save_seqs = ['en' => 0, 'he' => 0];
             $response->save();
 
             return $response;
