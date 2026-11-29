@@ -13,7 +13,7 @@
     };
 @endphp
 
-<x-layout :title="__('Stage :n', ['n' => $number]).' · '.$stage->title">
+<x-layout :title="__('Stage :n', ['n' => $number]).' · '.$stage->titleFor($writingLang)">
 
 @if ($viewingAs)
     <div class="preview-banner">
@@ -45,7 +45,7 @@
                     <a href="{{ $stageUrl($s) }}"
                        class="stage-dot {{ $s->id === $stage->id ? 'is-current' : '' }}"
                        data-nav
-                       title="{{ $s->title }}"
+                       title="{{ $s->titleFor($writingLang) }}"
                        @if ($s->id === $stage->id) aria-current="page" @endif>{{ $i + 1 }}</a>
                 @endforeach
             </nav>
@@ -55,7 +55,7 @@
 
 <main class="page">
     <p class="eyebrow">{{ __($part->label()) }} · {{ __('Stage :n of :total', ['n' => $number, 'total' => $stages->count()]) }}</p>
-    <h1>{{ $stage->title }}</h1>
+    <x-stage-title :stage="$stage" :writing-lang="$writingLang" tag="h1" />
     <p class="intro">
         {{ __('Choose between 1 and :max prompts and write a response to each. Your writing saves automatically as you type.', ['max' => $maxPerStage]) }}
     </p>

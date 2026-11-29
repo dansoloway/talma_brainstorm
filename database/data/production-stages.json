@@ -1,0 +1,60 @@
+{
+  "source": "https://brainstorm.talmaisrael.co.il",
+  "exported_at": "2026-11-29T08:46:11+00:00",
+  "stages": [
+    {
+      "sort": 1,
+      "part": "part1",
+      "title_he": "שאלות הליבה לכל משתתף",
+      "title_en": "Core Questions for Everyone"
+    },
+    {
+      "sort": 2,
+      "part": "part1",
+      "title_he": "תוכניות ופרויקטים וצורכי הגיוס בהווה",
+      "title_en": "Current Programs, Projects, and Recruitment Needs"
+    },
+    {
+      "sort": 3,
+      "part": "part1",
+      "title_he": "תוכניות ופרויקטים וצורכי גיוס בעבר",
+      "title_en": "Past Programs, Projects, and Recruitment Needs"
+    },
+    {
+      "sort": 4,
+      "part": "part1",
+      "title_he": "מיפוי גיאוגרפי של הגיוס",
+      "title_en": "Recruitment by Location"
+    },
+    {
+      "sort": 5,
+      "part": "part1",
+      "title_he": "קהילות וקבוצות של מועמדים",
+      "title_en": "Communities and Groups of Potential Candidates"
+    },
+    {
+      "sort": 6,
+      "part": "part1",
+      "title_he": "שיטות וערוצי גיוס שנוסו בעבר",
+      "title_en": "Recruitment Methods and Channels Used in the Past"
+    },
+    {
+      "sort": 7,
+      "part": "part1",
+      "title_he": "מסרים ותנאים שמאפשרים גיוס",
+      "title_en": "Messaging and Conditions That Support Recruitment"
+    },
+    {
+      "sort": 8,
+      "part": "part1",
+      "title_he": "פערי מידע והצעדים הבאים בגיוס",
+      "title_en": "Information Gaps and Next Steps in Recruitment"
+    },
+    {
+      "sort": 9,
+      "part": "part1",
+      "title_he": "כללי",
+      "title_en": "Additional Input"
+    }
+  ]
+}

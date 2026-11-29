@@ -9,8 +9,12 @@ class StageFactory extends Factory
 {
     public function definition(): array
     {
+        $en = fake()->sentence(3);
+
         return [
-            'title' => fake()->sentence(3),
+            'title' => $en,
+            'title_en' => $en,
+            'title_he' => 'שלב לדוגמה',
             'part' => Part::Part1->value,
         ];
     }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Language;
 use App\Enums\Part;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ class Stage extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['title', 'sort', 'part'];
+    protected $fillable = ['title', 'title_en', 'title_he', 'sort', 'part'];
 
     protected function casts(): array
     {
@@ -25,12 +26,48 @@ class Stage extends Model
     {
         static::creating(function (Stage $stage) {
             $stage->part ??= Part::Part1;
+            $stage->syncLegacyTitle();
 
             if (! $stage->sort) {
                 $part = $stage->part instanceof Part ? $stage->part->value : (string) $stage->part;
                 $stage->sort = (int) static::query()->where('part', $part)->max('sort') + 1;
             }
         });
+
+        static::updating(function (Stage $stage) {
+            $stage->syncLegacyTitle();
+        });
+    }
+
+    public function syncLegacyTitle(): void
+    {
+        $en = trim((string) $this->title_en);
+        $he = trim((string) $this->title_he);
+        $legacy = trim((string) $this->title);
+
+        if ($en === '' && $legacy !== '') {
+            $this->title_en = $legacy;
+            $en = $legacy;
+        }
+
+        if ($en !== '') {
+            $this->title = $en;
+        } elseif ($he !== '') {
+            $this->title = $he;
+        }
+    }
+
+    public function titleFor(Language|string|null $language = null): string
+    {
+        $lang = $language instanceof Language
+            ? $language
+            : (Language::tryFrom((string) $language) ?? Language::English);
+
+        if ($lang === Language::Hebrew) {
+            return filled($this->title_he) ? (string) $this->title_he : (string) ($this->title_en ?: $this->title);
+        }
+
+        return filled($this->title_en) ? (string) $this->title_en : (string) ($this->title_he ?: $this->title);
     }
 
     public function prompts(): HasMany

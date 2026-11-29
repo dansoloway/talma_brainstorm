@@ -26,7 +26,7 @@ class Part3StageResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQueueList;
 
-    protected static ?string $recordTitleAttribute = 'title';
+    protected static ?string $recordTitleAttribute = 'title_en';
 
     protected static ?string $navigationLabel = 'Stages';
 
@@ -46,14 +46,23 @@ class Part3StageResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('title')->required()->maxLength(255),
+            TextInput::make('title_en')
+                ->label('English title')
+                ->required()
+                ->maxLength(255)
+                ->extraInputAttributes(['dir' => 'ltr']),
+            TextInput::make('title_he')
+                ->label('Hebrew title')
+                ->required()
+                ->maxLength(255)
+                ->extraInputAttributes(['dir' => 'rtl']),
         ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('title')
+            ->recordTitleAttribute('title_en')
             ->defaultSort('sort')
             ->reorderable('sort')
             ->paginated(false)
@@ -64,7 +73,8 @@ class Part3StageResource extends Resource
                 TextColumn::make('number')
                     ->label('#')
                     ->state(fn ($rowLoop) => $rowLoop->iteration),
-                TextColumn::make('title')->searchable()->weight('medium'),
+                TextColumn::make('title_en')->label('English')->searchable()->weight('medium'),
+                TextColumn::make('title_he')->label('Hebrew')->searchable()->extraAttributes(['dir' => 'rtl']),
                 TextColumn::make('visible_prompts_count')
                     ->label('Prompts')
                     ->badge()

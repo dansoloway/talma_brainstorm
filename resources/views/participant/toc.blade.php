@@ -23,7 +23,7 @@
                 @foreach ($stages as $i => $s)
                     <a href="{{ route($stageRoute, $s) }}"
                        class="stage-dot"
-                       title="{{ $s->title }}">{{ $i + 1 }}</a>
+                       title="{{ $s->titleFor($writingLang) }}">{{ $i + 1 }}</a>
                 @endforeach
             </nav>
         </div>
@@ -44,7 +44,7 @@
             <section class="toc-stage" aria-labelledby="toc-stage-{{ $stage->id }}">
                 <header class="toc-stage-head">
                     <p class="eyebrow">{{ __('Stage :n of :total', ['n' => $i + 1, 'total' => $stages->count()]) }}</p>
-                    <h2 id="toc-stage-{{ $stage->id }}">{{ $stage->title }}</h2>
+                    <x-stage-title :stage="$stage" :writing-lang="$writingLang" tag="h2" id="toc-stage-{{ $stage->id }}" />
                 </header>
 
                 <ol class="toc-prompts">

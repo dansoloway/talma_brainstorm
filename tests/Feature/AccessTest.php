@@ -34,7 +34,10 @@ it('signed-in participants see Part 1 and Part 2 links on the home hub', functio
 });
 
 it('signed-in participants see a read-only overview of all prompts in Part 1', function () {
-    $stage = Stage::factory()->create(['title' => 'Warm-up']);
+    $stage = Stage::factory()->create([
+        'title_en' => 'Warm-up',
+        'title_he' => 'חימום',
+    ]);
     $prompt = Prompt::factory()->create([
         'stage_id' => $stage->id,
         'body_en' => 'Describe a moment of belonging.',

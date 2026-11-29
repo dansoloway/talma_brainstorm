@@ -78,7 +78,7 @@ class ExportController extends Controller
                 $csv->insertOne([
                     $r->participant->name,
                     $stageNumbers[$r->stage_id] ?? '',
-                    $r->stage->title,
+                    $r->stage->titleFor('en'),
                     $r->prompt_id,
                     $promptEn,
                     $promptHe,

@@ -61,13 +61,20 @@ class DatabaseSeeder extends Seeder
             ],
         ];
 
-        foreach (['Warm-up', 'Memories', 'Looking ahead'] as $title) {
-            $stage = Stage::create(['title' => $title]);
+        foreach ([
+            ['en' => 'Warm-up', 'he' => 'חימום'],
+            ['en' => 'Memories', 'he' => 'זיכרונות'],
+            ['en' => 'Looking ahead', 'he' => 'מבט קדימה'],
+        ] as $titles) {
+            $stage = Stage::create([
+                'title_en' => $titles['en'],
+                'title_he' => $titles['he'],
+            ]);
             foreach ($pairs as $pair) {
                 $stage->prompts()->create([
-                    'body_en' => "({$title}) ".$pair['en'],
+                    'body_en' => "({$titles['en']}) ".$pair['en'],
                     'details_en' => $pair['en_d'],
-                    'body_he' => "({$title}) ".$pair['he'],
+                    'body_he' => "({$titles['he']}) ".$pair['he'],
                     'details_he' => $pair['he_d'],
                     'language' => Language::English,
                 ]);
