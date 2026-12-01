@@ -1,19 +1,15 @@
 <x-layout :title="__('Part 2 · Group setup')">
 <header class="topbar">
     <div class="topbar-inner">
-        <a class="brand" href="{{ route('participant.home') }}">
+        <a class="brand" href="{{ route('participant.home') }}" aria-label="TALMA">
             <span class="brand-plate" aria-hidden="true">
                 <img class="brand-mark" src="{{ asset('brand/blue-a.png') }}" alt="" width="28" height="28">
                 <img class="brand-wordmark" src="{{ asset('brand/wordmark.png') }}" alt="">
             </span>
-            <span class="brand-meta">
-                <span class="visually-hidden">TALMA</span>
-                <span class="brand-tag">English for Change</span>
-            </span>
         </a>
         <div class="topbar-end">
             <span class="who">{{ $participant->name }}</span>
-            <a class="topbar-link" href="{{ route('participant.home') }}">{{ __('All parts') }}</a>
+            <x-home-link />
         </div>
     </div>
 </header>

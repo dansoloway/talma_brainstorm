@@ -1,18 +1,15 @@
 <x-layout :title="__('Part 2 · Page :n', ['n' => $number])">
 <header class="topbar">
     <div class="topbar-inner">
-        <a class="brand" href="{{ route('participant.home') }}" data-nav>
+        <a class="brand" href="{{ route('participant.home') }}" aria-label="TALMA" data-nav>
             <span class="brand-plate" aria-hidden="true">
                 <img class="brand-mark" src="{{ asset('brand/blue-a.png') }}" alt="" width="28" height="28">
                 <img class="brand-wordmark" src="{{ asset('brand/wordmark.png') }}" alt="">
             </span>
-            <span class="brand-meta">
-                <span class="visually-hidden">TALMA</span>
-                <span class="brand-tag">English for Change</span>
-            </span>
         </a>
         <div class="topbar-end">
             <span class="who">{{ $participant->name }}</span>
+            <x-home-link flush />
             <nav class="stage-nav" aria-label="{{ __('Part 2 pages') }}">
                 @foreach ($prompts as $i => $p)
                     <a href="{{ route('part2.page', $p) }}"

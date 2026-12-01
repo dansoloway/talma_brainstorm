@@ -26,19 +26,18 @@
 
 <header class="topbar">
     <div class="topbar-inner">
-        <a class="brand" href="{{ $viewingAs ? route('admin.view-as', $participant) : ($preview ? route('admin.preview', $stage) : route('participant.home')) }}" @if (! $preview && ! $viewingAs) data-nav @endif>
+        <a class="brand" href="{{ $viewingAs ? route('admin.view-as', $participant) : ($preview ? route('admin.preview', $stage) : route('participant.home')) }}" aria-label="TALMA" @if (! $preview && ! $viewingAs) data-nav @endif>
             <span class="brand-plate" aria-hidden="true">
                 <img class="brand-mark" src="{{ asset('brand/blue-a.png') }}" alt="" width="28" height="28">
                 <img class="brand-wordmark" src="{{ asset('brand/wordmark.png') }}" alt="">
-            </span>
-            <span class="brand-meta">
-                <span class="visually-hidden">TALMA</span>
-                <span class="brand-tag">English for Change</span>
             </span>
         </a>
         <div class="topbar-end">
             @if ($participant)
                 <span class="who">{{ $participant->name }}</span>
+            @endif
+            @if (! $preview && ! $viewingAs)
+                <x-home-link flush />
             @endif
             <nav class="stage-nav" aria-label="{{ __('Stages') }}">
                 @foreach ($stages as $i => $s)

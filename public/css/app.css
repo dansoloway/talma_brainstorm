@@ -113,6 +113,24 @@ a { color: var(--brand); }
   gap: 14px;
   min-width: 0;
 }
+.topbar-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.topbar-home:hover {
+  color: var(--brand);
+  border-color: var(--brand-mid);
+  background: #fff;
+}
 .stage-nav { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .stage-dot {
   display: inline-flex;
