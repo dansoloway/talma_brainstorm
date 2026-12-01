@@ -90,14 +90,27 @@ class DatabaseSeeder extends Seeder
         }
 
         foreach ([
-            'Alex Rivera',
-            'Dana Mizrahi',
-            'Eli Ben-Ami',
-            'Jordan Blake',
-            'Maya Shapiro',
-            'Noam Adler',
-            'Rina Katz',
-            'Tom Halevi',
+            'Adi Daniel',
+            'Ariella Gentin',
+            'Daniel Soloway',
+            'Debra Emanuel',
+            'Diane Eisenberg',
+            'Etelle Kalaora-Shulberg',
+            'Ido Dvir',
+            'Ido Mahatzri',
+            'Jenna Barricklo',
+            'Leila Kurman',
+            'Maayan Vidal',
+            'Margarita Robinov',
+            'Meital Mor',
+            'Miri Meslati',
+            'Olga Rivkin',
+            'Shay Cherpanov',
+            'Stacey Aruch',
+            "T'helah Ben-Dan",
+            'Tasha Ackerman',
+            'Tom Oriya Cohen',
+            'Yuval Kelman',
         ] as $name) {
             StaffMember::create(['name' => $name]);
         }
