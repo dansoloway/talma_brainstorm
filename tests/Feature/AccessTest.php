@@ -25,13 +25,32 @@ it('sends guests to the login page, and API guests get 401', function () {
 it('signed-in participants see Part 1 and Part 2 links on the home hub', function () {
     $p = Participant::factory()->create();
 
+    \App\Models\PartSetting::query()->updateOrCreate(
+        ['part' => 'part1'],
+        [
+            'title_en' => 'Custom Part 1',
+            'title_he' => 'חלק 1 מותאם',
+            'description_en' => 'Custom English description for part 1.',
+            'description_he' => 'תיאור עברי מותאם לחלק 1.',
+        ],
+    );
+
     $this->actingAs($p, 'participant')
         ->get(route('participant.home'))
         ->assertOk()
         ->assertSee(__('What would you like to do?'))
         ->assertSee(__('Language'))
+        ->assertSee('Custom Part 1')
+        ->assertSee('Custom English description for part 1.')
         ->assertSee(route('participant.part1'), false)
         ->assertSee(route('part2.entry'), false);
+
+    $this->actingAs($p, 'participant')
+        ->withSession(['writing_language' => 'he'])
+        ->get(route('participant.home'))
+        ->assertOk()
+        ->assertSee('חלק 1 מותאם')
+        ->assertSee('תיאור עברי מותאם לחלק 1.');
 });
 
 it('applies Hebrew locale and RTL when writing language is Hebrew', function () {

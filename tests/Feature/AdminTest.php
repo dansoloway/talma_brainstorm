@@ -1,10 +1,12 @@
 <?php
 
+use App\Filament\Pages\PartHubCopy;
 use App\Filament\Resources\Participants\ParticipantResource;
 use App\Filament\Resources\Prompts\PromptResource;
 use App\Filament\Resources\Stages\RelationManagers\PromptsRelationManager;
 use App\Filament\Resources\Stages\Pages\EditStage;
 use App\Filament\Resources\Stages\StageResource;
+use App\Models\PartSetting;
 use App\Models\Response;
 use App\Models\Stage;
 use App\Models\User;
@@ -25,6 +27,40 @@ it('renders every admin page', function () {
     $this->get(PromptResource::getUrl('view', ['record' => $this->response->prompt_id]))->assertOk();
     $this->get(ParticipantResource::getUrl('index'))->assertOk();
     $this->get(ParticipantResource::getUrl('view', ['record' => $this->response->participant_id]))->assertOk();
+    $this->get(PartHubCopy::getUrl())->assertOk()->assertSee('Part descriptions');
+});
+
+it('saves bilingual part hub titles and descriptions', function () {
+    Livewire::test(PartHubCopy::class)
+        ->fillForm([
+            'part1' => [
+                'title_en' => 'Part 1 title EN',
+                'title_he' => 'כותרת חלק 1',
+                'description_en' => 'Part 1 description EN',
+                'description_he' => 'תיאור חלק 1',
+            ],
+            'part2' => [
+                'title_en' => 'Part 2 title EN',
+                'title_he' => 'כותרת חלק 2',
+                'description_en' => 'Part 2 description EN',
+                'description_he' => 'תיאור חלק 2',
+            ],
+            'part3' => [
+                'title_en' => 'Part 3 title EN',
+                'title_he' => 'כותרת חלק 3',
+                'description_en' => 'Part 3 description EN',
+                'description_he' => 'תיאור חלק 3',
+            ],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors()
+        ->assertNotified();
+
+    $part1 = PartSetting::query()->where('part', 'part1')->first();
+    expect($part1->title_en)->toBe('Part 1 title EN')
+        ->and($part1->title_he)->toBe('כותרת חלק 1')
+        ->and($part1->description_en)->toBe('Part 1 description EN')
+        ->and($part1->description_he)->toBe('תיאור חלק 1');
 });
 
 it('shows responses for a prompt and for a participant', function () {

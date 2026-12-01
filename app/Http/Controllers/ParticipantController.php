@@ -10,6 +10,7 @@ use App\Actions\StoreResponseAttachment;
 use App\Enums\Language;
 use App\Enums\Part;
 use App\Models\Participant;
+use App\Models\PartSetting;
 use App\Models\Prompt;
 use App\Models\ResponseAttachment;
 use App\Models\Stage;
@@ -36,6 +37,11 @@ class ParticipantController extends Controller
             'hasPart1' => Stage::query()->forPart(Part::Part1)->exists(),
             'hasPart2' => \App\Models\Part2Prompt::query()->exists(),
             'hasPart3' => Stage::query()->forPart(Part::Part3)->exists(),
+            'partSettings' => [
+                Part::Part1->value => PartSetting::forPart(Part::Part1),
+                Part::Part2->value => PartSetting::forPart(Part::Part2),
+                Part::Part3->value => PartSetting::forPart(Part::Part3),
+            ],
         ]);
     }
 
