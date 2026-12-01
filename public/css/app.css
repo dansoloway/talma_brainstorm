@@ -459,7 +459,16 @@ h1 {
   font-size: 0.85rem;
   color: var(--muted);
 }
-.writer[hidden], .kept-note[hidden], .toast[hidden], .attachment-link-form[hidden] { display: none; }
+/* Author display rules (flex/grid) beat the UA [hidden] stylesheet — force hide. */
+.writer[hidden],
+.kept-note[hidden],
+.toast[hidden],
+.attachment-link-form[hidden],
+.prompt-copy[hidden],
+.answer-block[hidden],
+[data-lang-panel][hidden] {
+  display: none !important;
+}
 .answer {
   width: 100%;
   min-height: 132px;
