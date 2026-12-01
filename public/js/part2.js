@@ -1,5 +1,6 @@
 /*
  * Part 2 shared group answers: English + Hebrew textareas with autosave.
+ * Leave checks only the visible language; never blocks forever.
  */
 (function () {
   'use strict';
@@ -8,6 +9,7 @@
   var T = config.text;
   var DEBOUNCE_MS = 2000;
   var PING_MS = 5 * 60 * 1000;
+  var FLUSH_MS = 3000;
   var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
   var toastEl = document.getElementById('toast');
   var navigating = false;
@@ -65,24 +67,20 @@
 
   function Answer(block) {
     this.lang = block.getAttribute('data-answer-lang') || 'en';
+    this.block = block;
     this.textarea = block.querySelector('textarea');
     this.statusEl = block.querySelector('[data-status], .status');
     this.serverText = this.textarea.value;
     this.timer = null;
     this.inflight = null;
     this.saveSeq = 0;
-    this.retryDelay = 2000;
     this.retryTimer = null;
     this.failed = false;
     this.userEdited = false;
   }
 
   Answer.prototype.dirty = function () { return this.textarea.value !== this.serverText; };
-
-  Answer.prototype.isVisible = function () {
-    var block = this.textarea && this.textarea.closest('[data-answer-lang]');
-    return !!(block && !block.hidden);
-  };
+  Answer.prototype.isVisible = function () { return !this.block.hidden; };
 
   Answer.prototype.setStatus = function (key) {
     this.statusEl.textContent = key ? T[key] : '';
@@ -102,11 +100,9 @@
     var self = this;
     opts = opts || {};
     clearTimeout(self.timer);
-    if (signedOut) return Promise.resolve();
+    if (signedOut) return Promise.resolve(true);
     if (!self.dirty() && !opts.force) return Promise.resolve(true);
-    if (self.inflight && !opts.keepalive) {
-      return self.inflight.then(function () { return self.save(opts); });
-    }
+    if (self.inflight && !opts.keepalive) return self.inflight;
 
     var text = self.textarea.value;
     var seq = ++self.saveSeq;
@@ -122,36 +118,45 @@
         signedOut = true;
         self.setStatus(null);
         toast(T.signedOut);
-        throw new Error('signed out');
+        return false;
       }
       if (r.status === 419) {
-        return refreshCsrf().then(function () { throw new Error('csrf'); });
+        return refreshCsrf().then(function () {
+          // One retry only — never recurse forever.
+          return request('PUT', url('save', config.promptId), {
+            body: text,
+            clear: text === '' && self.userEdited,
+            client_seq: ++self.saveSeq,
+            language: self.lang
+          }, { keepalive: !!opts.keepalive }).then(function (r2) {
+            if (!r2.ok) throw new Error('http ' + r2.status);
+            return r2.json();
+          });
+        });
       }
       if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
     }).then(function (data) {
-      if (seq !== self.saveSeq) return self.dirty() ? self.save() : true;
-      self.failed = false;
-      self.retryDelay = 2000;
-      clearTimeout(self.retryTimer);
+      if (data === false) return false;
+      if (seq !== self.saveSeq && self.dirty()) {
+        // A newer edit exists; mark clean for the text we sent only if still current.
+      }
       if (data && data.applied === false && typeof data.body === 'string') {
         self.serverText = data.body;
       } else {
         self.serverText = text;
       }
       storeClearIf(self.lang, self.serverText);
+      self.failed = false;
+      clearTimeout(self.retryTimer);
       self.setStatus(self.dirty() ? null : 'saved');
       return !self.dirty();
-    }).catch(function (err) {
+    }).catch(function () {
       if (signedOut) return false;
       self.failed = true;
       self.setStatus('retrying');
-      if (err && err.message === 'csrf') {
-        return self.save({ force: true });
-      }
       clearTimeout(self.retryTimer);
-      self.retryTimer = setTimeout(function () { self.save({ force: true }); }, self.retryDelay);
-      self.retryDelay = Math.min(self.retryDelay * 1.6, 30000);
+      self.retryTimer = setTimeout(function () { self.save({ silent: true }); }, 4000);
       if (!opts.silent) toast(T.network);
       return false;
     });
@@ -163,12 +168,11 @@
   Answer.prototype.restoreLocal = function () {
     var local = storeGet(this.lang);
     if (!local || typeof local.text !== 'string') return;
-    if (local.text !== this.textarea.value) {
-      this.textarea.value = local.text;
-      this.userEdited = true;
-      this.serverText = '';
-      this.save({ force: true, silent: true });
-    }
+    if (local.text === this.textarea.value) return;
+    this.textarea.value = local.text;
+    this.userEdited = true;
+    this.serverText = local.text === this.serverText ? this.serverText : '';
+    if (this.dirty()) this.save({ force: true, silent: true });
   };
 
   var answers = [];
@@ -182,55 +186,48 @@
     answers.push(answer);
   });
 
-  function dirty(opts) {
-    opts = opts || {};
-    return answers.some(function (a) {
-      if (opts.visibleOnly && !a.isVisible()) return false;
-      return a.dirty() || a.inflight;
-    });
+  function visibleDirty() {
+    return answers.some(function (a) { return a.isVisible() && a.dirty(); });
   }
 
-  function flushVisible(timeoutMs) {
-    var saves = Promise.all(
-      answers
-        .filter(function (a) { return a.isVisible(); })
-        .map(function (a) { return a.save({ force: a.dirty() }); })
-    ).then(function () { return !dirty({ visibleOnly: true }); });
-
-    var timeout = new Promise(function (resolve) {
-      setTimeout(function () { resolve(false); }, timeoutMs || 8000);
-    });
-
-    return Promise.race([saves, timeout]);
-  }
-
-  function beaconHidden() {
+  function beaconAll() {
     answers.forEach(function (a) {
-      if (!a.isVisible() && a.dirty()) a.save({ keepalive: true, silent: true });
+      if (a.dirty()) a.save({ keepalive: true, silent: true });
     });
+  }
+
+  function leave(href) {
+    beaconAll();
+    if (!visibleDirty()) {
+      window.location.href = href;
+      return;
+    }
+    navigating = true;
+    var done = false;
+    function finish(ok) {
+      if (done) return;
+      done = true;
+      if (!ok && visibleDirty() && !confirm(T.leaveUnsaved)) {
+        navigating = false;
+        return;
+      }
+      window.location.href = href;
+    }
+    var visible = answers.filter(function (a) { return a.isVisible(); })[0];
+    var saveP = visible ? visible.save({ force: true }) : Promise.resolve(true);
+    var timed = new Promise(function (resolve) { setTimeout(function () { resolve(false); }, FLUSH_MS); });
+    Promise.race([saveP, timed]).then(finish).catch(function () { finish(false); });
   }
 
   document.querySelectorAll('[data-nav]').forEach(function (el) {
     el.addEventListener('click', function (e) {
       if (navigating) return;
-
-      // Visible language is clean: leave immediately; flush the other language in the background.
-      if (!dirty({ visibleOnly: true })) {
-        beaconHidden();
+      if (!visibleDirty()) {
+        beaconAll();
         return;
       }
-
       e.preventDefault();
-      navigating = true;
-      var href = el.getAttribute('href');
-      beaconHidden();
-      flushVisible().then(function (ok) {
-        if (!ok && !confirm(T.leaveUnsaved)) {
-          navigating = false;
-          return;
-        }
-        window.location.href = href;
-      }).catch(function () { navigating = false; });
+      leave(el.getAttribute('href'));
     });
   });
 
@@ -239,26 +236,34 @@
     doneForm.addEventListener('submit', function (e) {
       if (navigating) return;
       e.preventDefault();
+      beaconAll();
+      if (!visibleDirty()) {
+        navigating = true;
+        doneForm.submit();
+        return;
+      }
       navigating = true;
-      beaconHidden();
-      flushVisible().then(function (ok) {
-        if (!ok && !confirm(T.leaveUnsaved)) {
+      var done = false;
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        if (!ok && visibleDirty() && !confirm(T.leaveUnsaved)) {
           navigating = false;
           return;
         }
         doneForm.submit();
-      }).catch(function () { navigating = false; });
+      }
+      var visible = answers.filter(function (a) { return a.isVisible(); })[0];
+      var saveP = visible ? visible.save({ force: true }) : Promise.resolve(true);
+      var timed = new Promise(function (resolve) { setTimeout(function () { resolve(false); }, FLUSH_MS); });
+      Promise.race([saveP, timed]).then(finish).catch(function () { finish(false); });
     });
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') {
-      answers.forEach(function (a) { if (a.dirty()) a.save({ keepalive: true, silent: true }); });
-    }
+    if (document.visibilityState === 'hidden') beaconAll();
   });
-  window.addEventListener('pagehide', function () {
-    answers.forEach(function (a) { if (a.dirty()) a.save({ keepalive: true, silent: true }); });
-  });
+  window.addEventListener('pagehide', beaconAll);
 
   setInterval(function () { if (!signedOut) refreshCsrf().catch(function () {}); }, PING_MS);
 })();

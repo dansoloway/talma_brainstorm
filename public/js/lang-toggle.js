@@ -1,7 +1,7 @@
 /*
- * Shared language toggle for participant pages.
- * Switches prompt/title panels, answer blocks, and (via reload) UI locale/RTL.
- * Remembers choice in session (API) and localStorage across pages.
+ * Language toggle: show one prompt/answer language at a time.
+ * Saves preference to session + localStorage. No auto-reload (avoids hang loops).
+ * Full UI chrome/RTL refresh happens on the next normal page navigation.
  */
 (function () {
   'use strict';
@@ -24,7 +24,6 @@
   var csrfMeta = document.querySelector('meta[name="csrf-token"]');
   var csrf = csrfMeta ? csrfMeta.getAttribute('content') : '';
   var current = config.writingLang || 'en';
-  var reloading = false;
 
   try {
     var stored = localStorage.getItem(STORE_KEY);
@@ -45,12 +44,14 @@
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
     });
+    document.documentElement.setAttribute('lang', lang);
+    document.documentElement.setAttribute('dir', lang === 'he' ? 'rtl' : 'ltr');
   }
 
-  function persist(lang, reload) {
+  function persist(lang) {
     current = lang;
     try { localStorage.setItem(STORE_KEY, lang); } catch (e) {}
-    return fetch(config.urls.writingLanguage, {
+    fetch(config.urls.writingLanguage, {
       method: 'PUT',
       credentials: 'same-origin',
       headers: {
@@ -60,12 +61,6 @@
         'X-Requested-With': 'XMLHttpRequest'
       },
       body: JSON.stringify({ language: lang })
-    }).then(function (res) {
-      if (reload && res.ok && !reloading) {
-        reloading = true;
-        location.reload();
-      }
-      return res;
     }).catch(function () {});
   }
 
@@ -77,10 +72,10 @@
       if (lang !== 'en' && lang !== 'he') return;
       if (lang === current) return;
       setPanels(lang);
-      persist(lang, true);
+      persist(lang);
     });
   });
 
   setPanels(current);
-  if (current !== config.writingLang) persist(current, true);
+  if (current !== config.writingLang) persist(current);
 })();
