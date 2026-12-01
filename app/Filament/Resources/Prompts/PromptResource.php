@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Prompts;
 use App\Filament\Resources\Prompts\Pages\ListPrompts;
 use App\Filament\Resources\Prompts\Pages\ViewPrompt;
 use App\Filament\Resources\Prompts\RelationManagers\ResponsesRelationManager;
+use App\Models\Participant;
 use App\Models\Prompt;
 use App\Models\Stage;
 use BackedEnum;
@@ -102,6 +103,23 @@ class PromptResource extends Resource
                     ->options(fn () => Stage::ordered()->get()->mapWithKeys(
                         fn (Stage $s) => [$s->id => ($s->part?->label() ?? 'Part').': '.$s->title]
                     )),
+                SelectFilter::make('participant_id')
+                    ->label('Participant')
+                    ->options(fn () => Participant::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->query(function (Builder $query, array $data): Builder {
+                        $participantId = $data['value'] ?? null;
+                        if (blank($participantId)) {
+                            return $query;
+                        }
+
+                        return $query->whereHas(
+                            'responses',
+                            fn (Builder $responses) => $responses
+                                ->where('participant_id', $participantId)
+                                ->where('is_selected', true),
+                        );
+                    }),
             ])
             ->recordActions([ViewAction::make()->label('Read responses')])
             ->recordUrl(fn (Prompt $record) => static::getUrl('view', ['record' => $record]));

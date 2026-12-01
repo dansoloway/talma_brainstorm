@@ -2,11 +2,13 @@
 
 use App\Filament\Pages\PartHubCopy;
 use App\Filament\Resources\Participants\ParticipantResource;
+use App\Filament\Resources\Prompts\Pages\ListPrompts;
 use App\Filament\Resources\Prompts\PromptResource;
 use App\Filament\Resources\Stages\RelationManagers\PromptsRelationManager;
 use App\Filament\Resources\Stages\Pages\EditStage;
 use App\Filament\Resources\Stages\StageResource;
 use App\Models\PartSetting;
+use App\Models\Prompt;
 use App\Models\Response;
 use App\Models\Stage;
 use App\Models\User;
@@ -61,6 +63,17 @@ it('saves bilingual part hub titles and descriptions', function () {
         ->and($part1->title_he)->toBe('כותרת חלק 1')
         ->and($part1->description_en)->toBe('Part 1 description EN')
         ->and($part1->description_he)->toBe('תיאור חלק 1');
+});
+
+it('filters responses-by-prompt list to prompts a participant chose', function () {
+    $chosen = Response::factory()->create(['is_selected' => true]);
+    $other = Prompt::factory()->create(['stage_id' => $chosen->stage_id]);
+
+    Livewire::test(ListPrompts::class)
+        ->assertCanSeeTableRecords([$chosen->prompt, $other])
+        ->filterTable('participant_id', $chosen->participant_id)
+        ->assertCanSeeTableRecords([$chosen->prompt])
+        ->assertCanNotSeeTableRecords([$other]);
 });
 
 it('shows responses for a prompt and for a participant', function () {
