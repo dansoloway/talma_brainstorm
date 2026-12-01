@@ -190,22 +190,44 @@
     });
   }
 
-  function flushAll() {
-    return Promise.all(answers.map(function (a) { return a.save({ force: a.dirty() }); }))
-      .then(function (r) { return r.every(Boolean); });
+  function flushVisible(timeoutMs) {
+    var saves = Promise.all(
+      answers
+        .filter(function (a) { return a.isVisible(); })
+        .map(function (a) { return a.save({ force: a.dirty() }); })
+    ).then(function () { return !dirty({ visibleOnly: true }); });
+
+    var timeout = new Promise(function (resolve) {
+      setTimeout(function () { resolve(false); }, timeoutMs || 8000);
+    });
+
+    return Promise.race([saves, timeout]);
+  }
+
+  function beaconHidden() {
+    answers.forEach(function (a) {
+      if (!a.isVisible() && a.dirty()) a.save({ keepalive: true, silent: true });
+    });
   }
 
   document.querySelectorAll('[data-nav]').forEach(function (el) {
     el.addEventListener('click', function (e) {
       if (navigating) return;
-      if (!dirty()) return;
+
+      // Visible language is clean: leave immediately; flush the other language in the background.
+      if (!dirty({ visibleOnly: true })) {
+        beaconHidden();
+        return;
+      }
+
       e.preventDefault();
       navigating = true;
       var href = el.getAttribute('href');
-      flushAll().then(function () {
-        // Only the visible language can block leave; still flushed the hidden one above.
-        if (dirty({ visibleOnly: true })) {
-          if (!confirm(T.leaveUnsaved)) { navigating = false; return; }
+      beaconHidden();
+      flushVisible().then(function (ok) {
+        if (!ok && !confirm(T.leaveUnsaved)) {
+          navigating = false;
+          return;
         }
         window.location.href = href;
       }).catch(function () { navigating = false; });
@@ -218,8 +240,9 @@
       if (navigating) return;
       e.preventDefault();
       navigating = true;
-      flushAll().then(function () {
-        if (dirty({ visibleOnly: true }) && !confirm(T.leaveUnsaved)) {
+      beaconHidden();
+      flushVisible().then(function (ok) {
+        if (!ok && !confirm(T.leaveUnsaved)) {
           navigating = false;
           return;
         }
