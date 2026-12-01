@@ -79,6 +79,11 @@
 
   Answer.prototype.dirty = function () { return this.textarea.value !== this.serverText; };
 
+  Answer.prototype.isVisible = function () {
+    var block = this.textarea && this.textarea.closest('[data-answer-lang]');
+    return !!(block && !block.hidden);
+  };
+
   Answer.prototype.setStatus = function (key) {
     this.statusEl.textContent = key ? T[key] : '';
     this.statusEl.setAttribute('data-state', key || '');
@@ -177,8 +182,12 @@
     answers.push(answer);
   });
 
-  function dirty() {
-    return answers.some(function (a) { return a.dirty() || a.inflight; });
+  function dirty(opts) {
+    opts = opts || {};
+    return answers.some(function (a) {
+      if (opts.visibleOnly && !a.isVisible()) return false;
+      return a.dirty() || a.inflight;
+    });
   }
 
   function flushAll() {
@@ -194,7 +203,8 @@
       navigating = true;
       var href = el.getAttribute('href');
       flushAll().then(function () {
-        if (dirty()) {
+        // Only the visible language can block leave; still flushed the hidden one above.
+        if (dirty({ visibleOnly: true })) {
           if (!confirm(T.leaveUnsaved)) { navigating = false; return; }
         }
         window.location.href = href;
@@ -209,7 +219,10 @@
       e.preventDefault();
       navigating = true;
       flushAll().then(function () {
-        if (dirty() && !confirm(T.leaveUnsaved)) { navigating = false; return; }
+        if (dirty({ visibleOnly: true }) && !confirm(T.leaveUnsaved)) {
+          navigating = false;
+          return;
+        }
         doneForm.submit();
       }).catch(function () { navigating = false; });
     });

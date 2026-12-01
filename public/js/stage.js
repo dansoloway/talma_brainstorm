@@ -377,8 +377,15 @@
     return this.answers.some(function (a) { return a.textarea.value.trim() !== ''; });
   };
 
-  Box.prototype.dirty = function () {
-    return this.answers.some(function (a) { return a.dirty() || a.inflight; });
+  Box.prototype.dirty = function (opts) {
+    opts = opts || {};
+    return this.answers.some(function (a) {
+      if (opts.visibleOnly) {
+        var block = a.textarea && a.textarea.closest('[data-answer-lang]');
+        if (block && block.hidden) return false;
+      }
+      return a.dirty() || a.inflight;
+    });
   };
 
   Box.prototype.save = function (opts) {
@@ -467,12 +474,13 @@
   }
 
   function anyUnsaved() {
-    return boxes.some(function (b) { return b.dirty(); });
+    // Leave warnings only care about the language currently on screen.
+    return boxes.some(function (b) { return b.dirty({ visibleOnly: true }); });
   }
 
   function flushAll(timeoutMs) {
     var all = Promise.all(boxes.map(function (b) { return b.save(); }))
-      .then(function (r) { return r.every(Boolean); });
+      .then(function () { return !anyUnsaved(); });
     var timeout = new Promise(function (res) { setTimeout(function () { res(false); }, timeoutMs || 8000); });
     return Promise.race([all, timeout]);
   }
