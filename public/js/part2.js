@@ -148,25 +148,12 @@
     answers.push(answer);
   });
 
-  function flushKeepalive() {
+  // Tab hide only — do not flush on Next/click/pagehide (those overlap the next page load).
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'hidden') return;
     answers.forEach(function (a) {
       clearTimeout(a.timer);
       if (a.dirty()) a.save(true);
     });
-  }
-
-  // Never block Next / Back / dots — just fire keepalive saves and let the browser navigate.
-  document.querySelectorAll('[data-nav]').forEach(function (el) {
-    el.addEventListener('click', function () { flushKeepalive(); });
   });
-
-  var doneForm = document.querySelector('[data-done]');
-  if (doneForm) {
-    doneForm.addEventListener('submit', function () { flushKeepalive(); });
-  }
-
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flushKeepalive();
-  });
-  window.addEventListener('pagehide', flushKeepalive);
 })();

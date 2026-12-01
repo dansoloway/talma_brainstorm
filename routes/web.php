@@ -45,7 +45,8 @@ Route::middleware('auth:participant')->group(function () {
     Route::post('/part-2/done', [Part2Controller::class, 'done'])->name('part2.done');
     Route::get('/part-2/finished', [Part2Controller::class, 'finished'])->name('part2.finished');
 
-    Route::prefix('api')->group(function () {
+    // Release the session lock after auth so autosaves do not block the next page load.
+    Route::prefix('api')->middleware([\App\Http\Middleware\ReleaseSessionLock::class])->group(function () {
         Route::get('/ping', [ParticipantController::class, 'ping'])->name('participant.ping');
         Route::put('/writing-language', [ParticipantController::class, 'setWritingLanguage'])
             ->middleware('throttle:60,1')
