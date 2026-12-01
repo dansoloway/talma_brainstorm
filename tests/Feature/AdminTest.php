@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\Language;
 use App\Filament\Pages\PartHubCopy;
 use App\Filament\Resources\Participants\ParticipantResource;
+use App\Filament\Resources\Participants\RelationManagers\ResponsesRelationManager as ParticipantResponsesRelationManager;
 use App\Filament\Resources\Prompts\Pages\ListPrompts;
 use App\Filament\Resources\Prompts\PromptResource;
 use App\Filament\Resources\Stages\RelationManagers\PromptsRelationManager;
@@ -10,6 +12,7 @@ use App\Filament\Resources\Stages\StageResource;
 use App\Models\PartSetting;
 use App\Models\Prompt;
 use App\Models\Response;
+use App\Models\ResponseAttachment;
 use App\Models\Stage;
 use App\Models\User;
 use Livewire\Livewire;
@@ -81,9 +84,55 @@ it('shows responses for a prompt and for a participant', function () {
         'ownerRecord' => $this->response->prompt, 'pageClass' => \App\Filament\Resources\Prompts\Pages\ViewPrompt::class,
     ])->assertOk()->assertSee($this->response->participant->name)->assertCanSeeTableRecords([$this->response]);
 
-    Livewire::test(\App\Filament\Resources\Participants\RelationManagers\ResponsesRelationManager::class, [
+    Livewire::test(ParticipantResponsesRelationManager::class, [
         'ownerRecord' => $this->response->participant, 'pageClass' => \App\Filament\Resources\Participants\Pages\ViewParticipant::class,
     ])->assertOk()->assertCanSeeTableRecords([$this->response]);
+});
+
+it('shows accordion answer text with openable link and downloadable file on participant view', function () {
+    $response = Response::factory()->create([
+        'answers' => [
+            'en' => 'English accordion answer text',
+            'he' => 'תשובה בעברית לאקורדיון',
+        ],
+        'body' => "English accordion answer text\n\n---\n\nתשובה בעברית לאקורדיון",
+        'is_selected' => true,
+    ]);
+
+    $link = $response->attachments()->make([
+        'answer_language' => Language::English,
+        'kind' => ResponseAttachment::KIND_LINK,
+        'url' => 'https://example.com/shared-doc',
+        'title' => 'Shared doc link',
+        'sort' => 1,
+    ]);
+    $link->save();
+
+    $file = $response->attachments()->make([
+        'answer_language' => Language::Hebrew,
+        'kind' => ResponseAttachment::KIND_FILE,
+        'disk' => 'local',
+        'path' => 'attachments/demo.pdf',
+        'original_filename' => 'demo.pdf',
+        'mime' => 'application/pdf',
+        'size' => 1234,
+        'sort' => 1,
+    ]);
+    $file->save();
+
+    Livewire::test(ParticipantResponsesRelationManager::class, [
+        'ownerRecord' => $response->participant,
+        'pageClass' => \App\Filament\Resources\Participants\Pages\ViewParticipant::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords([$response])
+        ->assertSee('English accordion answer text')
+        ->assertSee('תשובה בעברית לאקורדיון')
+        ->assertSee('Shared doc link')
+        ->assertSee('https://example.com/shared-doc', false)
+        ->assertSee('Download demo.pdf')
+        ->assertSee(route('participant.attachment.download', $file), false)
+        ->assertSee($link->url, false);
 });
 
 it('bulk adds prompts, one per line, skipping blank lines', function () {
