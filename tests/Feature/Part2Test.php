@@ -94,7 +94,7 @@ it('does not let another participant save into a group they did not create', fun
     expect(Part2Response::count())->toBe(0);
 });
 
-it('shows the writing page with group metadata and two answer boxes', function () {
+it('shows the writing page with group metadata and one answer box at a time', function () {
     $leader = StaffMember::factory()->create(['name' => 'Ada Leader']);
     $member = StaffMember::factory()->create(['name' => 'Bea Member']);
     $prompt = Part2Prompt::factory()->create([
@@ -108,7 +108,7 @@ it('shows the writing page with group metadata and two answer boxes', function (
     ]);
     $group->members()->attach($member);
 
-    $this->actingAs($p, 'participant')
+    $response = $this->actingAs($p, 'participant')
         ->get(route('part2.page', $prompt))
         ->assertOk()
         ->assertSee('What will we build?')
@@ -116,7 +116,10 @@ it('shows the writing page with group metadata and two answer boxes', function (
         ->assertSee('Ada Leader')
         ->assertSee('Bea Member')
         ->assertSee(__('English answer'))
-        ->assertSee(__('Hebrew answer'));
+        ->assertSee(__('Hebrew answer'))
+        ->assertSee(__('Language'));
+
+    expect($response->getContent())->toMatch('/data-answer-lang="he"\s+hidden\b/');
 });
 
 it('remembers writing language across pages via the session', function () {
@@ -129,7 +132,9 @@ it('remembers writing language across pages via the session', function () {
 
     $this->actingAs($p, 'participant')
         ->get(route('participant.home'))
-        ->assertOk();
+        ->assertOk()
+        ->assertSee('lang="he"', false)
+        ->assertSee('dir="rtl"', false);
 
     expect(session('writing_language'))->toBe('he');
 });

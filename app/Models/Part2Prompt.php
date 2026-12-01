@@ -100,6 +100,15 @@ class Part2Prompt extends Model
         ];
     }
 
+    /** @return array{en: ?string, he: ?string} */
+    public function detailsSnapshot(): array
+    {
+        return [
+            'en' => filled($this->details_en) ? (string) $this->details_en : ($this->language === Language::English ? $this->details : null),
+            'he' => filled($this->details_he) ? (string) $this->details_he : ($this->language === Language::Hebrew ? $this->details : null),
+        ];
+    }
+
     public function responses(): HasMany
     {
         return $this->hasMany(Part2Response::class);

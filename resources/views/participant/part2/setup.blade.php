@@ -19,6 +19,8 @@
     <h1>{{ __('Set up your group') }}</h1>
     <p class="intro">{{ __('Choose who leads this group, then add the other members. Answers on the next pages are shared for the whole group.') }}</p>
 
+    <x-lang-toggle :writing-lang="$writingLang" />
+
     @unless ($promptsReady)
         <div class="toast" role="alert">{{ __('Part 2 prompts are not ready yet.') }}</div>
     @endunless
@@ -75,4 +77,5 @@
         </form>
     @endif
 </main>
+<x-lang-toggle-scripts :writing-lang="$writingLang" />
 </x-layout>

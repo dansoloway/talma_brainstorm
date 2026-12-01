@@ -8,6 +8,7 @@
     </div>
     <h1>{{ __('Thank you, :name!', ['name' => $participant->name]) }}</h1>
     <p class="intro">{{ __('Your group responses are saved. You can still go back and change anything until the session ends.') }}</p>
+    <x-lang-toggle :writing-lang="$writingLang" />
     @if ($group)
         <p class="group-meta">
             {{ __('Leader: :name', ['name' => $group->leader->name]) }}
@@ -23,4 +24,5 @@
         <a class="btn btn-primary" href="{{ route('participant.home') }}">{{ __('All parts') }}</a>
     </div>
 </main>
+<x-lang-toggle-scripts :writing-lang="$writingLang" />
 </x-layout>

@@ -82,14 +82,14 @@
                 </label>
                 <div class="writer" @if (! $selected) hidden @endif>
                     <div class="answers">
-                        <div class="answer-block" data-answer-lang="en">
+                        <div class="answer-block" data-answer-lang="en" @if ($writingLang->value !== 'en') hidden @endif>
                             <p class="answer-label">{{ __('English answer') }}</p>
                             <textarea class="answer"
                                       rows="5"
                                       dir="ltr"
                                       lang="en"
                                       aria-label="{{ __('English answer') }}"
-                                      placeholder="Write here…"
+                                      placeholder="{{ __('Write here…') }}"
                                       @readonly($preview)>{{ $answers['en'] }}</textarea>
                             <span class="status" aria-live="polite"></span>
                             <x-answer-attachments
@@ -98,14 +98,14 @@
                                 :preview="$preview"
                             />
                         </div>
-                        <div class="answer-block" data-answer-lang="he">
+                        <div class="answer-block" data-answer-lang="he" @if ($writingLang->value !== 'he') hidden @endif>
                             <p class="answer-label">{{ __('Hebrew answer') }}</p>
                             <textarea class="answer"
                                       rows="5"
                                       dir="rtl"
                                       lang="he"
                                       aria-label="{{ __('Hebrew answer') }}"
-                                      placeholder="כתבו כאן…"
+                                      placeholder="{{ __('Write here…') }}"
                                       @readonly($preview)>{{ $answers['he'] }}</textarea>
                             <span class="status" aria-live="polite"></span>
                             <x-answer-attachments

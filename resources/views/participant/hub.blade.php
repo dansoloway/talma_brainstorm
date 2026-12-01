@@ -19,6 +19,8 @@
     <h1>{{ __('What would you like to do?') }}</h1>
     <p class="intro">{{ __('Part 1 and Part 3 are individual writing. Part 2 is a group activity — only join if you are starting a group.') }}</p>
 
+    <x-lang-toggle :writing-lang="$writingLang" />
+
     <div class="hub-links">
         @if ($canPart1)
             <a class="hub-card" href="{{ route('participant.part1') }}">
@@ -54,4 +56,5 @@
         @endif
     </div>
 </main>
+<x-lang-toggle-scripts :writing-lang="$writingLang" />
 </x-layout>

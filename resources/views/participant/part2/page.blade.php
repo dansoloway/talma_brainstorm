@@ -42,7 +42,7 @@
     <div class="toast" id="toast" role="alert" hidden></div>
 
     <div class="part2-writer">
-        <div class="answer-block" data-answer-lang="en">
+        <div class="answer-block" data-answer-lang="en" @if ($writingLang->value !== 'en') hidden @endif>
             <p class="answer-label">{{ __('English answer') }}</p>
             <label class="visually-hidden" for="part2-answer-en">{{ __('English answer') }}</label>
             <textarea id="part2-answer-en"
@@ -50,10 +50,10 @@
                       rows="10"
                       dir="ltr"
                       lang="en"
-                      placeholder="Write here…">{{ $answers['en'] }}</textarea>
+                      placeholder="{{ __('Write here…') }}">{{ $answers['en'] }}</textarea>
             <p class="status" data-status aria-live="polite"></p>
         </div>
-        <div class="answer-block" data-answer-lang="he">
+        <div class="answer-block" data-answer-lang="he" @if ($writingLang->value !== 'he') hidden @endif>
             <p class="answer-label">{{ __('Hebrew answer') }}</p>
             <label class="visually-hidden" for="part2-answer-he">{{ __('Hebrew answer') }}</label>
             <textarea id="part2-answer-he"
@@ -61,7 +61,7 @@
                       rows="10"
                       dir="rtl"
                       lang="he"
-                      placeholder="כתבו כאן…">{{ $answers['he'] }}</textarea>
+                      placeholder="{{ __('Write here…') }}">{{ $answers['he'] }}</textarea>
             <p class="status" data-status aria-live="polite"></p>
         </div>
     </div>

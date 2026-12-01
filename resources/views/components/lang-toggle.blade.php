@@ -1,7 +1,7 @@
 @props(['writingLang'])
 @php($current = $writingLang instanceof \App\Enums\Language ? $writingLang->value : (string) $writingLang)
-<div class="lang-toggle" data-lang-toggle role="group" aria-label="{{ __('Prompt language') }}">
-    <span class="lang-toggle-label">{{ __('Show prompts in') }}</span>
+<div class="lang-toggle" data-lang-toggle role="group" aria-label="{{ __('Language') }}">
+    <span class="lang-toggle-label">{{ __('Language') }}</span>
     <button type="button"
             class="lang-btn {{ $current === 'en' ? 'is-active' : '' }}"
             data-lang="en"

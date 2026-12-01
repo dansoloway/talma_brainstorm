@@ -62,13 +62,5 @@
         <a class="btn btn-primary" href="{{ route($stageRoute, $firstStage) }}">{{ __('Start writing') }}</a>
     </footer>
 </main>
-@php($tocConfig = [
-    'writingLang' => $writingLang->value,
-    'urls' => [
-        'writingLanguage' => url('/api/writing-language'),
-        'ping' => url('/api/ping'),
-    ],
-])
-<script type="application/json" id="lang-toggle-config">{!! json_encode($tocConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
-<script src="{{ asset('js/lang-toggle.js') }}?v={{ filemtime(public_path('js/lang-toggle.js')) }}"></script>
+<x-lang-toggle-scripts :writing-lang="$writingLang" />
 </x-layout>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SetWritingLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Participant text must be stored exactly as typed: never trim or null it.
         $middleware->trimStrings(except: ['body']);
         $middleware->convertEmptyStringsToNull(except: [fn (Request $request) => $request->is('api/*')]);
+
+        $middleware->web(append: [
+            SetWritingLocale::class,
+        ]);
 
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('preview/*') || $request->is('view-as/*') || $request->is('admin-export/*')) {

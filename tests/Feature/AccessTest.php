@@ -29,8 +29,21 @@ it('signed-in participants see Part 1 and Part 2 links on the home hub', functio
         ->get(route('participant.home'))
         ->assertOk()
         ->assertSee(__('What would you like to do?'))
+        ->assertSee(__('Language'))
         ->assertSee(route('participant.part1'), false)
         ->assertSee(route('part2.entry'), false);
+});
+
+it('applies Hebrew locale and RTL when writing language is Hebrew', function () {
+    $p = Participant::factory()->create();
+
+    $this->actingAs($p, 'participant')
+        ->withSession(['writing_language' => 'he'])
+        ->get(route('participant.home'))
+        ->assertOk()
+        ->assertSee('lang="he"', false)
+        ->assertSee('dir="rtl"', false)
+        ->assertSee('שפה');
 });
 
 it('signed-in participants see a read-only overview of all prompts in Part 1', function () {
@@ -67,7 +80,7 @@ it('signed-in participants see a read-only overview of all prompts in Part 1', f
     expect($hidden->is_hidden)->toBeTrue();
 });
 
-it('stage page shows bilingual prompt text and two answer boxes', function () {
+it('stage page shows bilingual prompt text and one answer box at a time', function () {
     $prompt = Prompt::factory()->create([
         'body_en' => 'Main question here?',
         'details_en' => 'Supporting detail text.',
@@ -76,7 +89,7 @@ it('stage page shows bilingual prompt text and two answer boxes', function () {
     ]);
     $p = Participant::factory()->create();
 
-    $this->actingAs($p, 'participant')
+    $english = $this->actingAs($p, 'participant')
         ->get(route('participant.stage', $prompt->stage))
         ->assertOk()
         ->assertSee('Main question here?')
@@ -85,7 +98,18 @@ it('stage page shows bilingual prompt text and two answer boxes', function () {
         ->assertSee(__('English answer'))
         ->assertSee(__('Hebrew answer'))
         ->assertSee(__('Upload files'))
-        ->assertSee(__('Show prompts in'));
+        ->assertSee(__('Language'));
+
+    expect($english->getContent())->toMatch('/data-answer-lang="he"\s+hidden\b/');
+
+    $hebrew = $this->actingAs($p, 'participant')
+        ->withSession(['writing_language' => 'he'])
+        ->get(route('participant.stage', $prompt->stage))
+        ->assertOk()
+        ->assertSee('lang="he"', false)
+        ->assertSee('dir="rtl"', false);
+
+    expect($hebrew->getContent())->toMatch('/data-answer-lang="en"\s+hidden\b/');
 });
 
 it('first stage Back link returns to the Part 1 overview', function () {

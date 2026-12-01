@@ -1,8 +1,8 @@
 /*
  * Participant stage page: selection + bilingual autosave.
  *
- * Each selected prompt has English + Hebrew answer boxes.
- * Language toggle (lang-toggle.js) only changes which prompt text is shown.
+ * Each selected prompt has English + Hebrew answer boxes in the DOM;
+ * lang-toggle.js shows the active language's answer block (and prompt text).
  */
 (function () {
   'use strict';
